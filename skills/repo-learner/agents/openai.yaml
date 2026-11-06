@@ -1,0 +1,6 @@
+interface:
+  display_name: "仓库学习地图"
+  short_description: "从基础知识到架构设计，生成带代码证据的分层文档与本地交互学习页面"
+  default_prompt: "使用 $repo-learner 为当前仓库生成可下钻的分层学习包。"
+policy:
+  allow_implicit_invocation: false
