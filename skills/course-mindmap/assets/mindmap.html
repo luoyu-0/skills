@@ -37,9 +37,14 @@ button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px 
 }
 .toolbar select { min-width:152px; max-width:240px }
 .toolbar button:hover,.toolbar select:hover { background:#efede6 }
-.zoom-controls { display:inline-flex; align-items:center; gap:4px }
-.zoom-controls button { min-width:36px }
-#zoom-level { min-width:44px; text-align:center; font-variant-numeric:tabular-nums; font-size:12px; color:var(--muted) }
+.zoom-controls {
+  display:inline-flex; align-items:stretch; border:1px solid var(--line); border-radius:4px; background:var(--paper);
+}
+.zoom-controls button { min-width:36px; min-height:34px; border:0; border-radius:3px }
+#zoom-level {
+  display:grid; place-items:center; min-width:44px; padding-inline:4px; border-inline:1px solid var(--line);
+  font-variant-numeric:tabular-nums; font-size:12px; color:var(--muted);
+}
 #viewport {
   flex:1; min-height:0; position:relative; overflow:clip; isolation:isolate;
   cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none;
@@ -76,7 +81,7 @@ button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px 
 .body li+li { margin-top:4px }
 .body p { margin:0 }
 .body .result { margin-top:8px; color:var(--ink) }
-.math-text { overflow-x:auto }
+.math-text { overflow-x:auto; overflow-y:hidden; touch-action:none }
 .body .katex-display { margin:4px 0; text-align:left }
 .body img { display:block; width:100%; height:auto; margin-top:8px; background:#f3f1eb }
 [hidden] { display:none!important }
@@ -87,6 +92,8 @@ button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px 
   padding:8px clamp(12px,3vw,40px); background:var(--paper); border-top:1px solid var(--line);
   color:var(--muted); font-size:12px;
 }
+.help kbd { font:inherit; padding:0 4px; border:1px solid var(--line); border-radius:3px }
+#math-status:empty { display:none }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 @media(max-width:620px) {
   .masthead { padding:12px }
@@ -107,7 +114,7 @@ button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px 
     <select id="jump"><option value="">定位考点</option></select>
     <button id="fit" type="button">适应视图</button>
     <button id="reset" type="button">重置布局</button>
-    <span class="zoom-controls" aria-label="缩放">
+    <span class="zoom-controls" role="group" aria-label="缩放">
       <button id="zoom-out" type="button" aria-label="缩小">−</button>
       <output id="zoom-level">100%</output>
       <button id="zoom-in" type="button" aria-label="放大">+</button>
@@ -123,6 +130,7 @@ button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px 
 </main>
 <footer class="help" id="canvas-help">
   <span>点击卡片展开或收起 · 拖动卡片移动 · 拖动空白处平移</span>
+  <span><kbd>Ctrl</kbd> + 滚轮或双指捏合缩放</span>
   <span id="math-status" role="status">正在加载公式排版</span>
   <span class="sr-only">方向键移动聚焦的画布或卡片，Enter 或空格展开或收起卡片。</span>
 </footer>
@@ -170,8 +178,10 @@ const course = {id:'course', kind:'course', title:courseData.title, open:true, c
 const nodes = new Map();
 const view = {x:0,y:0,scale:1};
 const gap = 12;
+const touches = new Map();
 let geometry;
 let gesture;
+let pinch;
 let formulaReady = false;
 const cardSizes = new ResizeObserver(entries => {
   for (const {target} of entries) {
@@ -403,7 +413,17 @@ function resetLayout() {
 }
 
 viewport.addEventListener('pointerdown',event => {
-  if (event.button !== 0 || gesture) return;
+  if (event.button !== 0) return;
+  if (event.pointerType === 'touch') {
+    touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if (pinch || touches.size > 1) {
+      event.preventDefault();
+      if (gesture) clearGesture();
+      if (touches.size === 2) startPinch();
+      return;
+    }
+  }
+  if (gesture) return;
   const card = event.target.closest('.card');
   const node = card ? nodes.get(card.dataset.id) : null;
   const origin = node || view;
@@ -434,6 +454,13 @@ function updateGesture(event) {
 }
 
 window.addEventListener('pointermove',event => {
+  if (touches.has(event.pointerId)) {
+    touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if (pinch) {
+      if (touches.size >= 2) updatePinch();
+      return;
+    }
+  }
   if (gesture?.pointer !== event.pointerId) return;
   if (event.pointerType === 'mouse' && !(event.buttons & 1)) clearGesture();
   else updateGesture(event);
@@ -446,6 +473,11 @@ function clearGesture() {
   return {node,dragging};
 }
 function endGesture(event) {
+  if (touches.delete(event.pointerId) && pinch) {
+    if (touches.size >= 2) startPinch();
+    if (touches.size === 0) pinch = null;
+    return;
+  }
   if (gesture?.pointer !== event.pointerId) return;
   if (event.type === 'pointerup') {
     updateGesture(event);
@@ -457,7 +489,11 @@ function endGesture(event) {
   if (!dragging && node) changeOpen(node);
 }
 for (const event of ['pointerup','pointercancel']) window.addEventListener(event,endGesture);
-window.addEventListener('blur',() => { if (gesture) clearGesture(); });
+window.addEventListener('blur',() => {
+  if (gesture) clearGesture();
+  touches.clear();
+  pinch = null;
+});
 
 function moveWithKeys(event,node) {
   const delta = {ArrowLeft:[-1,0,'左移'],ArrowRight:[1,0,'右移'],ArrowUp:[0,-1,'上移'],ArrowDown:[0,1,'下移']}[event.key];
@@ -474,16 +510,46 @@ function moveWithKeys(event,node) {
   }
 }
 
-function zoom(factor) {
-  const next = Math.max(.12,Math.min(1.8,view.scale*factor));
-  const ratio = next/view.scale;
-  const x = viewport.clientWidth/2;
-  const y = viewport.clientHeight/2;
-  view.x = x-(x-view.x)*ratio;
-  view.y = y-(y-view.y)*ratio;
-  view.scale = next;
+function scaleAt(scale,x,y,worldX,worldY) {
+  view.scale = Math.max(.12,Math.min(1.8,scale));
+  view.x = x-worldX*view.scale;
+  view.y = y-worldY*view.scale;
   paintView();
 }
+
+function zoom(factor,x = viewport.clientWidth/2,y = viewport.clientHeight/2) {
+  scaleAt(view.scale*factor,x,y,(x-view.x)/view.scale,(y-view.y)/view.scale);
+}
+
+function touchGeometry() {
+  const [first,second] = touches.values();
+  const area = viewport.getBoundingClientRect();
+  return {
+    x:(first.x+second.x)/2-area.left,
+    y:(first.y+second.y)/2-area.top,
+    distance:Math.max(1,Math.hypot(second.x-first.x,second.y-first.y))
+  };
+}
+
+function startPinch() {
+  const {x,y,distance} = touchGeometry();
+  pinch = {distance,scale:view.scale,worldX:(x-view.x)/view.scale,worldY:(y-view.y)/view.scale};
+}
+
+function updatePinch() {
+  const {x,y,distance} = touchGeometry();
+  scaleAt(pinch.scale*distance/pinch.distance,x,y,pinch.worldX,pinch.worldY);
+}
+
+viewport.addEventListener('wheel',event => {
+  if (!event.ctrlKey) return;
+  event.preventDefault();
+  if (gesture || pinch) return;
+  const area = viewport.getBoundingClientRect();
+  const unit = [1,16,viewport.clientHeight][event.deltaMode] || 1;
+  const delta = Math.max(-200,Math.min(200,event.deltaY*unit));
+  zoom(Math.exp(-delta*.003),event.clientX-area.left,event.clientY-area.top);
+},{passive:false});
 
 viewport.addEventListener('keydown',event => {
   if (event.target === viewport) moveWithKeys(event,null);
