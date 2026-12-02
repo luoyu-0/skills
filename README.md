@@ -9,7 +9,7 @@
 | [git-delivery](./skills/git-delivery/SKILL.md) | 评估并提交 Git 仓库修改、创建 PR，以及结合本地运行效果审核远程 PR。 |
 | [skill-maker](./skills/skill-maker/SKILL.md) | 主动调用后创建或改进技能，澄清关键需求并进行验证。 |
 | [repo-learner](./skills/repo-learner/SKILL.md) | 主动调用后生成四层知识文档和可下钻的本地仓库学习页面。 |
-| [course-mindmap](./skills/course-mindmap/SKILL.md) | 将课程复习范围、考点、公式与例题整理成可拖拽、可折叠的单文件 HTML 脑图。 |
+| [course-mindmap](./skills/course-mindmap/SKILL.md) | 使用 [HTML 模板](./skills/course-mindmap/assets/mindmap.html) 将课程考点、公式与例题整理成可拖拽、可折叠的单文件脑图。 |
 
 ## 如何使用
 
@@ -61,7 +61,9 @@ node --check skills/repo-learner/assets/app.js
 ├── README.md
 └── skills/
     ├── course-mindmap/
-    │   └── SKILL.md
+    │   ├── SKILL.md
+    │   └── assets/
+    │       └── mindmap.html
     ├── git-delivery/
     │   └── SKILL.md
     ├── skill-maker/

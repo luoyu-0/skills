@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>课程复习导图</title>
+<link id="katex-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
+<style>
+:root {
+  color-scheme:light;
+  font:15px/1.5 "Microsoft YaHei UI","PingFang SC",sans-serif;
+  color:#262621;
+  background:#f5f4f0;
+  --paper:#fcfbf8;
+  --ink:#284e66;
+  --muted:#625f56;
+  --line:#d9d6cd;
+}
+* { box-sizing:border-box }
+body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden }
+button,select { font:inherit; color:inherit }
+button { cursor:pointer }
+button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px solid var(--ink); outline-offset:3px }
+.masthead {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px 32px;
+  padding:16px clamp(16px,3vw,40px); background:var(--paper); border-bottom:1px solid var(--line);
+}
+.masthead h1 {
+  margin:0; font:500 clamp(20px,3vw,30px)/1.2 "Noto Serif SC","Songti SC",SimSun,serif;
+}
+.masthead p { margin:4px 0 0; font-size:12px; color:var(--muted) }
+.toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.toolbar select,.toolbar button {
+  min-height:36px; padding:4px 8px; background:var(--paper); border:1px solid var(--line); border-radius:4px;
+}
+.toolbar select { min-width:152px; max-width:240px }
+.toolbar button:hover,.toolbar select:hover { background:#efede6 }
+.zoom-controls { display:inline-flex; align-items:center; gap:4px }
+.zoom-controls button { min-width:36px }
+#zoom-level { min-width:44px; text-align:center; font-variant-numeric:tabular-nums; font-size:12px; color:var(--muted) }
+#viewport {
+  flex:1; min-height:0; position:relative; overflow:clip; isolation:isolate;
+  cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none;
+}
+#viewport:focus-visible { outline-offset:-4px }
+#stage { position:absolute; inset:0 auto auto 0; width:0; height:0; transform-origin:0 0 }
+#links { position:absolute; overflow:visible; pointer-events:none }
+#links path { fill:none; stroke:#8497a3; stroke-width:1.35; vector-effect:non-scaling-stroke }
+.card {
+  position:absolute; inset:0 auto auto 0; background:var(--paper); border:1px solid var(--line);
+  border-inline-start:2px solid var(--rule,#a4aaab); border-radius:4px; cursor:grab;
+}
+.card:hover { border-color:#8698a2; border-inline-start-color:var(--rule,var(--ink)) }
+.card[data-kind="course"] { background:#284b60; color:white; border-color:#284b60 }
+.card[data-kind="chapter"] { --rule:#507285 }
+.card[data-kind="concept"] { --rule:#6c8170 }
+.card[data-kind="formula"] { --rule:#597f98 }
+.card[data-kind="example"] { --rule:#9a734a }
+.card[data-kind="solution"] { --rule:#93716d }
+.card[data-kind="method"] { --rule:#79758a }
+.card-heading {
+  width:100%; display:flex; align-items:center; gap:8px; min-height:44px;
+  padding:8px 12px; border:0; background:transparent; text-align:start; cursor:inherit;
+  font-weight:600; line-height:1.35; border-radius:2px;
+}
+.card[data-kind="course"] .card-heading { color:inherit; font-size:17px }
+.label { flex:none; color:var(--muted); font-size:12px; font-weight:400; font-variant-numeric:tabular-nums }
+.card[data-kind="course"] .label { color:#e0edf2 }
+.title { flex:1; min-width:0; overflow-wrap:anywhere }
+.disclosure { width:16px; height:16px; flex:none; opacity:.8 }
+.card-heading[aria-expanded="true"] .disclosure { transform:rotate(90deg) }
+.body { border-top:1px solid var(--line); padding:12px 16px; font-size:14px; line-height:1.6; overflow-wrap:anywhere }
+.body ul,.body ol { margin:0; padding-inline-start:20px }
+.body li+li { margin-top:4px }
+.body p { margin:0 }
+.body .result { margin-top:8px; color:var(--ink) }
+.math-text { overflow-x:auto }
+.body .katex-display { margin:4px 0; text-align:left }
+.body img { display:block; width:100%; height:auto; margin-top:8px; background:#f3f1eb }
+[hidden] { display:none!important }
+#viewport.dragging,#viewport.dragging .card { cursor:grabbing }
+.card.moving { z-index:1 }
+.help {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px 16px;
+  padding:8px clamp(12px,3vw,40px); background:var(--paper); border-top:1px solid var(--line);
+  color:var(--muted); font-size:12px;
+}
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+@media(max-width:620px) {
+  .masthead { padding:12px }
+  .toolbar select { flex:1; width:100%; max-width:100% }
+  .help { padding:4px 12px }
+}
+</style>
+</head>
+<body>
+<!-- 视觉审阅方法参考 unslop by Damir Sokolovsky (@heydamir)，CC BY 4.0。 -->
+<header class="masthead">
+  <div>
+    <h1 id="course-title"></h1>
+    <p id="course-subtitle" hidden></p>
+  </div>
+  <div class="toolbar" aria-label="导图工具">
+    <label class="sr-only" for="jump">定位考点</label>
+    <select id="jump"><option value="">定位考点</option></select>
+    <button id="fit" type="button">适应视图</button>
+    <button id="reset" type="button">重置布局</button>
+    <span class="zoom-controls" aria-label="缩放">
+      <button id="zoom-out" type="button" aria-label="缩小">−</button>
+      <output id="zoom-level">100%</output>
+      <button id="zoom-in" type="button" aria-label="放大">+</button>
+    </span>
+  </div>
+</header>
+<main id="viewport" tabindex="0" aria-label="课程思维导图画布" aria-describedby="canvas-help">
+  <div id="stage">
+    <svg id="links" width="1" height="1" aria-hidden="true"></svg>
+    <div id="cards"></div>
+  </div>
+  <noscript>请启用 JavaScript 使用导图。</noscript>
+</main>
+<footer class="help" id="canvas-help">
+  <span>点击卡片展开或收起 · 拖动卡片移动 · 拖动空白处平移</span>
+  <span id="math-status" role="status">正在加载公式排版</span>
+  <span class="sr-only">方向键移动聚焦的画布或卡片，Enter 或空格展开或收起卡片。</span>
+</footer>
+<div id="announcement" class="sr-only" aria-live="polite"></div>
+<script id="course-data" type="application/json">
+{
+  "title": "课程复习导图",
+  "subtitle": "在模板的 course-data 区块填写课程内容",
+  "chapters": []
+}
+</script>
+<script>
+const viewport = document.querySelector('#viewport');
+const stage = document.querySelector('#stage');
+const cardLayer = document.querySelector('#cards');
+const linkLayer = document.querySelector('#links');
+const jump = document.querySelector('#jump');
+const announcement = document.querySelector('#announcement');
+const svgNS = 'http://www.w3.org/2000/svg';
+const courseData = JSON.parse(document.querySelector('#course-data').textContent);
+const labels = {course:'课程', chapter:'章节', topic:'考点', example:'例题'};
+
+document.title = courseData.title + ' · 复习导图';
+document.querySelector('#course-title').textContent = courseData.title;
+if (courseData.subtitle) {
+  const subtitle = document.querySelector('#course-subtitle');
+  subtitle.textContent = courseData.subtitle;
+  subtitle.hidden = false;
+}
+
+const course = {id:'course', kind:'course', title:courseData.title, open:true, children:courseData.chapters.map((chapter, chapterIndex) => ({
+  id:'chapter-' + chapterIndex, kind:'chapter', title:chapter.title, open:true,
+  children:chapter.topics.map((topic, topicIndex) => {
+    const id = 'topic-' + chapterIndex + '-' + topicIndex;
+    return {id, kind:'topic', title:topic.title, label:topic.label, open:false, children:[
+      {id:id+'-concept', kind:'concept', title:'概念', open:true, body:topic.concepts},
+      {id:id+'-formula', kind:'formula', title:'公式', open:true, body:topic.formulas.map(formula => '$'+formula+'$')},
+      {id:id+'-example', kind:'example', title:topic.example.title, open:true, body:topic.example.question, image:topic.example.image, children:[
+        {id:id+'-solution', kind:'solution', title:'解答过程', open:false, body:topic.example.solution, result:topic.example.result},
+        {id:id+'-method', kind:'method', title:'通用步骤', open:false, body:topic.example.method}
+      ]}
+    ]};
+  })
+}))};
+const nodes = new Map();
+const view = {x:0,y:0,scale:1};
+const gap = 12;
+let geometry;
+let gesture;
+let formulaReady = false;
+const cardSizes = new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    const node = nodes.get(target.dataset.id);
+    if (target.hidden) continue;
+    measure(node);
+    for (const edge of node.edges) paintEdge(edge);
+  }
+});
+
+function make(tag, className, value) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (value) el.textContent = value;
+  return el;
+}
+
+function makeDisclosure() {
+  const svg = document.createElementNS(svgNS,'svg');
+  svg.classList.add('disclosure');
+  svg.setAttribute('viewBox','0 0 16 16');
+  svg.setAttribute('aria-hidden','true');
+  const path = document.createElementNS(svgNS,'path');
+  path.setAttribute('d','M6 3.5 10.5 8 6 12.5');
+  path.setAttribute('fill','none');
+  path.setAttribute('stroke','currentColor');
+  path.setAttribute('stroke-width','1.5');
+  svg.append(path);
+  return svg;
+}
+
+function mount(node, parent = null, depth = 0) {
+  node.parent = parent;
+  node.depth = depth;
+  node.initialOpen = node.open;
+  node.edges = [];
+  const card = node.card = make('article','card');
+  card.hidden = true;
+  card.dataset.kind = node.kind;
+  card.dataset.id = node.id;
+  const heading = node.heading = make('button','card-heading');
+  heading.type = 'button';
+  const label = node.label || labels[node.kind];
+  if (label) heading.append(make('span','label',label));
+  heading.append(make('span','title',node.title),makeDisclosure());
+  heading.addEventListener('keydown',event => moveWithKeys(event,node));
+  heading.addEventListener('click',event => {
+    if (event.detail === 0) changeOpen(node);
+  });
+  card.append(heading);
+  cardLayer.append(card);
+  nodes.set(node.id,node);
+  cardSizes.observe(card);
+  if (node.body) {
+    const content = node.content = make('div','body');
+    content.id = node.id + '-body';
+    if (Array.isArray(node.body)) {
+      const list = make(['solution','method'].includes(node.kind) ? 'ol' : 'ul');
+      for (const item of node.body) list.append(make('li','math-text',item));
+      content.append(list);
+    } else {
+      content.append(make('p','math-text',node.body));
+    }
+    if (node.result) content.append(make('p','result math-text','最终结果　$' + node.result + '$'));
+    if (node.image && /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,/i.test(node.image.src)) {
+      const image = make('img');
+      Object.assign(image,{src:node.image.src,alt:node.image.alt,width:node.image.width,height:node.image.height,draggable:false});
+      content.append(image);
+    }
+    card.append(content);
+    if (!node.children) heading.setAttribute('aria-controls',content.id);
+  }
+  if (parent) {
+    const path = document.createElementNS(svgNS,'path');
+    path.dataset.child = node.id;
+    linkLayer.append(path);
+    const edge = {parent,node,path};
+    node.incoming = edge;
+    node.edges.push(edge);
+    parent.edges.push(edge);
+  }
+  if (node.kind === 'topic') {
+    const option = make('option','',node.label ? node.label + ' · ' + node.title : node.title);
+    option.value = node.id;
+    jump.append(option);
+  }
+  for (const child of node.children || []) mount(child,node,depth+1);
+}
+
+function renderFormulas(node) {
+  if (!formulaReady || !node.content || node.rendered) return;
+  renderMathInElement(node.content,{delimiters:[
+    {left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}
+  ],throwOnError:false});
+  node.rendered = true;
+}
+
+function measure(node) {
+  node.width = node.card.offsetWidth;
+  node.height = node.card.offsetHeight;
+  node.port = node.card.clientTop + node.heading.offsetHeight/2;
+  node.reservedHeight = Math.max(node.reservedHeight || 0,node.height);
+}
+
+// 只同步传入的子树，隐藏节点保留自身位置和展开状态。
+function syncBranch(node, shown) {
+  if (node.incoming) node.incoming.path.style.display = shown ? '' : 'none';
+  if (!shown && node.card.hidden) return;
+  node.card.hidden = !shown;
+  if (shown) {
+    node.heading.setAttribute('aria-expanded',String(node.open));
+    if (node.content) {
+      renderFormulas(node);
+      node.content.hidden = false;
+      node.reservedHeight = Math.max(node.reservedHeight || 0,node.card.offsetHeight);
+      node.content.hidden = !node.open;
+    }
+    measure(node);
+  }
+  for (const child of node.children || []) syncBranch(child,shown && node.open);
+}
+
+function subtreeHeight(node) {
+  const children = node.open ? node.children || [] : [];
+  node.childSpan = children.reduce((total,child) => total+subtreeHeight(child),0) + Math.max(0,children.length-1)*gap;
+  node.span = Math.max(node.reservedHeight,node.childSpan);
+  return node.span;
+}
+
+function positionInitial(node, top) {
+  moveNode(node,geometry.columns[node.depth],top+(node.span-node.reservedHeight)/2);
+  if (!node.open || !node.children) return;
+  let next = top+(node.span-node.childSpan)/2;
+  for (const child of node.children) {
+    positionInitial(child,next);
+    next += child.span+gap;
+  }
+}
+
+function freeTop(node, x, top) {
+  const neighbors = [...nodes.values()].filter(other =>
+    other !== node && Number.isFinite(other.x) &&
+    other.x < x+node.width && other.x+other.width > x
+  ).sort((a,b) => a.y-b.y);
+  for (const other of neighbors) {
+    if (top+node.reservedHeight+gap <= other.y) break;
+    top = Math.max(top,other.y+other.reservedHeight+gap);
+  }
+  return top;
+}
+
+// 新节点会避让已占用的位置，手动移动过或暂时隐藏的卡片也保留位置。
+function placeChildren(parent) {
+  if (!parent.open || !parent.children?.length) return;
+  const children = parent.children;
+  const span = children.reduce((total,child) => total+subtreeHeight(child),0)+(children.length-1)*gap;
+  let top = Math.max(0,parent.y+(parent.heading.offsetHeight-span)/2);
+  for (const child of children) {
+    if (!Number.isFinite(child.x)) {
+      const x = parent.x+parent.width+geometry.columnGap;
+      const ideal = top+(child.span-child.reservedHeight)/2;
+      moveNode(child,x,freeTop(child,x,ideal));
+    }
+    top = Math.max(top+child.span,child.y+child.reservedHeight)+gap;
+    placeChildren(child);
+    paintEdge(child.incoming);
+  }
+}
+
+function changeOpen(node) {
+  if (!node.content && !node.children?.length) return;
+  node.open = !node.open;
+  syncBranch(node,true);
+  placeChildren(node);
+  for (const edge of node.edges) paintEdge(edge);
+}
+
+function moveNode(node,x,y) {
+  node.x = x;
+  node.y = y;
+  node.card.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  for (const edge of node.edges) paintEdge(edge);
+}
+
+function paintEdge({parent,node,path}) {
+  if (node.card.hidden || !Number.isFinite(parent.x) || !Number.isFinite(node.x)) return;
+  const fromX = parent.x+parent.width;
+  const fromY = parent.y+parent.port;
+  const toX = node.x;
+  const toY = node.y+node.port;
+  const mid = (fromX+toX)/2;
+  path.setAttribute('d','M'+fromX+','+fromY+' C'+mid+','+fromY+' '+mid+','+toY+' '+toX+','+toY);
+}
+
+function paintView() {
+  stage.style.transform = 'translate('+view.x+'px,'+view.y+'px) scale('+view.scale+')';
+  document.querySelector('#zoom-level').value = Math.round(view.scale*100)+'%';
+}
+
+function fitView(initial = false) {
+  const cards = [...nodes.values()].filter(node => !node.card.hidden);
+  const left = Math.min(...cards.map(node => node.x));
+  const top = Math.min(...cards.map(node => node.y));
+  const width = Math.max(...cards.map(node => node.x+node.width))-left;
+  const height = Math.max(...cards.map(node => node.y+node.height))-top;
+  const padding = viewport.clientWidth < 620 ? 16 : 32;
+  view.scale = Math.max(.12,Math.min(1,(viewport.clientWidth-2*padding)/width,(viewport.clientHeight-2*padding)/height));
+  view.x = (viewport.clientWidth-width*view.scale)/2-left*view.scale;
+  if (initial) view.x = Math.min(view.x,Math.max(padding,viewport.clientWidth*.08));
+  view.y = (viewport.clientHeight-height*view.scale)/2-top*view.scale;
+  paintView();
+}
+
+function resetLayout() {
+  const compact = viewport.clientWidth < 620;
+  const widths = compact ? [208,176,224,288,288] : [248,204,256,352,352];
+  const columnGap = compact ? 44 : 64;
+  geometry = {columnGap,columns:widths.map((_,index) => widths.slice(0,index).reduce((sum,width) => sum+width+columnGap,0))};
+  for (const node of nodes.values()) {
+    node.open = node.initialOpen;
+    node.x = node.y = undefined;
+    node.reservedHeight = 0;
+    node.card.style.width = widths[node.depth]+'px';
+  }
+  syncBranch(course,true);
+  subtreeHeight(course);
+  positionInitial(course,0);
+  fitView(true);
+}
+
+viewport.addEventListener('pointerdown',event => {
+  if (event.button !== 0 || gesture) return;
+  const card = event.target.closest('.card');
+  const node = card ? nodes.get(card.dataset.id) : null;
+  const origin = node || view;
+  gesture = {pointer:event.pointerId,node,clientX:event.clientX,clientY:event.clientY,x:origin.x,y:origin.y,dragging:false};
+  event.preventDefault();
+});
+viewport.addEventListener('selectstart',event => event.preventDefault());
+viewport.addEventListener('dragstart',event => event.preventDefault());
+
+function updateGesture(event) {
+  const dx = event.clientX-gesture.clientX;
+  const dy = event.clientY-gesture.clientY;
+  if (!gesture.dragging) {
+    if (Math.hypot(dx,dy) < 5) return;
+    gesture.dragging = true;
+    if (event.type === 'pointermove') viewport.setPointerCapture(event.pointerId);
+    viewport.classList.add('dragging');
+    gesture.node?.card.classList.add('moving');
+    window.getSelection()?.removeAllRanges();
+  }
+  if (gesture.node) {
+    moveNode(gesture.node,gesture.x+dx/view.scale,gesture.y+dy/view.scale);
+  } else {
+    view.x = gesture.x+dx;
+    view.y = gesture.y+dy;
+    paintView();
+  }
+}
+
+window.addEventListener('pointermove',event => {
+  if (gesture?.pointer !== event.pointerId) return;
+  if (event.pointerType === 'mouse' && !(event.buttons & 1)) clearGesture();
+  else updateGesture(event);
+});
+function clearGesture() {
+  const {node,dragging} = gesture;
+  gesture = null;
+  viewport.classList.remove('dragging');
+  node?.card.classList.remove('moving');
+  return {node,dragging};
+}
+function endGesture(event) {
+  if (gesture?.pointer !== event.pointerId) return;
+  if (event.type === 'pointerup') {
+    updateGesture(event);
+    if (!gesture.dragging) (gesture.node?.heading || viewport).focus({preventScroll:true});
+  }
+  const {node,dragging} = clearGesture();
+  if (event.type !== 'pointerup') return;
+  if (dragging && node) announcement.textContent = '已移动 ' + node.title;
+  if (!dragging && node) changeOpen(node);
+}
+for (const event of ['pointerup','pointercancel']) window.addEventListener(event,endGesture);
+window.addEventListener('blur',() => { if (gesture) clearGesture(); });
+
+function moveWithKeys(event,node) {
+  const delta = {ArrowLeft:[-1,0,'左移'],ArrowRight:[1,0,'右移'],ArrowUp:[0,-1,'上移'],ArrowDown:[0,1,'下移']}[event.key];
+  if (!delta) return;
+  event.preventDefault();
+  const [x,y,direction] = delta;
+  if (node) {
+    moveNode(node,node.x+x*16/view.scale,node.y+y*16/view.scale);
+    announcement.textContent = node.title + ' ' + direction;
+  } else {
+    view.x += x*40;
+    view.y += y*40;
+    paintView();
+  }
+}
+
+function zoom(factor) {
+  const next = Math.max(.12,Math.min(1.8,view.scale*factor));
+  const ratio = next/view.scale;
+  const x = viewport.clientWidth/2;
+  const y = viewport.clientHeight/2;
+  view.x = x-(x-view.x)*ratio;
+  view.y = y-(y-view.y)*ratio;
+  view.scale = next;
+  paintView();
+}
+
+viewport.addEventListener('keydown',event => {
+  if (event.target === viewport) moveWithKeys(event,null);
+});
+viewport.addEventListener('focusin',event => {
+  if (gesture || event.target === viewport || !event.target.matches(':focus-visible')) return;
+  const box = event.target.getBoundingClientRect();
+  const area = viewport.getBoundingClientRect();
+  view.x += Math.max(area.left+12-box.left,0)+Math.min(area.right-12-box.right,0);
+  view.y += Math.max(area.top+12-box.top,0)+Math.min(area.bottom-12-box.bottom,0);
+  paintView();
+});
+
+jump.addEventListener('change',() => {
+  if (!jump.value) return;
+  const node = nodes.get(jump.value);
+  for (const branch of [course,node.parent,node]) if (!branch.open) changeOpen(branch);
+  view.scale = viewport.clientWidth < 620 ? .82 : 1;
+  view.x = 24-node.x*view.scale;
+  view.y = viewport.clientHeight*.36-node.y*view.scale;
+  paintView();
+  node.heading.focus({preventScroll:true});
+  jump.value = '';
+});
+document.querySelector('#fit').addEventListener('click',() => fitView());
+document.querySelector('#reset').addEventListener('click',resetLayout);
+document.querySelector('#zoom-in').addEventListener('click',() => zoom(1.18));
+document.querySelector('#zoom-out').addEventListener('click',() => zoom(1/1.18));
+
+mount(course);
+jump.disabled = jump.options.length === 1;
+resetLayout();
+window.addEventListener('load',async () => {
+  const status = document.querySelector('#math-status');
+  if (!window.renderMathInElement || !document.querySelector('#katex-css').sheet) {
+    status.textContent = '公式排版未加载，已保留 LaTeX 原文';
+    return;
+  }
+  // 先加载公式常用字体，避免首次展开时按回退字体预留高度。
+  const mathFonts = [...document.fonts].filter(face => /^KaTeX_(Main|Math|AMS|Size[1-4])$/.test(face.family));
+  await Promise.allSettled(mathFonts.map(face => face.load()));
+  formulaReady = true;
+  status.textContent = '';
+  syncBranch(course,true);
+});
+</script>
+</body>
+</html>
