@@ -22,7 +22,7 @@
 body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden }
 button,select { font:inherit; color:inherit }
 button { cursor:pointer }
-button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px solid var(--ink); outline-offset:3px }
+button:focus-visible,select:focus-visible,a:focus-visible,#viewport:focus-visible { outline:2px solid var(--ink); outline-offset:3px }
 .masthead {
   display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px 32px;
   padding:16px clamp(16px,3vw,40px); background:var(--paper); border-bottom:1px solid var(--line);
@@ -32,11 +32,15 @@ button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px 
 }
 .masthead p { margin:4px 0 0; font-size:12px; color:var(--muted) }
 .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+.view-tabs { display:flex; gap:12px; flex:none; white-space:nowrap }
 .toolbar select,.toolbar button {
   min-height:36px; padding:4px 8px; background:var(--paper); border:1px solid var(--line); border-radius:4px;
 }
 .toolbar select { min-width:152px; max-width:240px }
 .toolbar button:hover,.toolbar select:hover { background:#efede6 }
+.toolbar .view-tabs button { padding-inline:4px; border:0; border-block-end:2px solid transparent; border-radius:0 }
+.toolbar .view-tabs button[aria-selected="true"] { color:var(--ink); border-block-end-color:currentColor }
+.workspace { flex:1; min-height:0; display:flex; flex-direction:column }
 .zoom-controls {
   display:inline-flex; align-items:stretch; border:1px solid var(--line); border-radius:4px; background:var(--paper);
 }
@@ -86,19 +90,51 @@ button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px 
 .body img { display:block; width:100%; height:auto; margin-top:8px; background:#f3f1eb }
 [hidden] { display:none!important }
 #viewport.dragging,#viewport.dragging .card { cursor:grabbing }
-.card.moving { z-index:1 }
+.card.moving { border-color:var(--ink) }
+.notes {
+  flex:1; min-height:0; display:grid; grid-template-columns:clamp(208px,21vw,292px) minmax(0,1fr); background:var(--paper);
+}
+.note-nav {
+  min-height:0; overflow:auto; padding:24px clamp(12px,2vw,32px);
+  border-inline-end:1px solid var(--line); background:#fff; color:#5e6570; font-size:15px;
+}
+.note-nav ul { list-style:none; margin:0; padding:0 }
+.note-nav > ul { padding-inline-start:12px }
+.note-nav li > ul { padding-inline-start:16px }
+.note-nav a { display:block; padding-block:6px; color:inherit; text-decoration:none; overflow-wrap:anywhere }
+.note-nav a:hover,.note-nav a[aria-current] { color:#304dd4; text-decoration:underline; text-underline-offset:3px }
+.note-nav > a { color:#304dd4; font-size:18px; font-weight:700 }
+.note-nav li > a.chapter-link { font-weight:700; margin-top:8px }
+.note-scroll { min-height:0; overflow:auto; overscroll-behavior:contain }
+.note-article { max-width:920px; margin-inline:auto; padding:32px clamp(16px,4vw,64px) 48px; overflow-wrap:anywhere; line-height:1.75 }
+.note-article h2,.note-article h3,.note-article h4,.note-article h5,.note-article h6 { line-height:1.4; margin:0 0 8px }
+.note-article h2 { font-size:clamp(22px,3vw,32px) }
+.note-article h3 { margin-top:36px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:22px }
+.note-article h4 { margin-top:28px; font-size:19px }
+.note-article h5,.note-article h6 { margin-top:16px; font-size:15px }
+.note-article [tabindex="-1"] { scroll-margin-top:16px }
+.note-article .body { padding:0; border:0; font-size:inherit; line-height:inherit }
+.note-article .math-text { touch-action:auto }
+.note-article img { width:min(100%,520px) }
 .help {
   display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px 16px;
   padding:8px clamp(12px,3vw,40px); background:var(--paper); border-top:1px solid var(--line);
   color:var(--muted); font-size:12px;
 }
 .help kbd { font:inherit; padding:0 4px; border:1px solid var(--line); border-radius:3px }
+#map-help { display:flex; flex-wrap:wrap; gap:4px 16px }
+.help:has(#map-help[hidden]):has(#math-status:empty) { display:none }
 #math-status:empty { display:none }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 @media(max-width:620px) {
   .masthead { padding:12px }
   .toolbar select { flex:1; width:100%; max-width:100% }
   .help { padding:4px 12px }
+  .notes { grid-template-columns:minmax(104px,32%) minmax(0,1fr) }
+  .note-nav { padding:12px 8px; font-size:12px }
+  .note-nav > a { font-size:14px }
+  .note-nav > ul,.note-nav li > ul { padding-inline-start:8px }
+  .note-article { padding:16px 12px 32px }
 }
 </style>
 </head>
@@ -109,7 +145,12 @@ button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px 
     <h1 id="course-title"></h1>
     <p id="course-subtitle" hidden></p>
   </div>
-  <div class="toolbar" aria-label="导图工具">
+  <div class="toolbar">
+    <div class="view-tabs" role="tablist" aria-label="课程视图">
+      <button id="map-tab" type="button" role="tab" aria-selected="true">思维导图</button>
+      <button id="notes-tab" type="button" role="tab" aria-selected="false" tabindex="-1">Markdown 笔记</button>
+    </div>
+    <div id="map-tools" class="toolbar" aria-label="导图工具">
     <label class="sr-only" for="jump">定位考点</label>
     <select id="jump"><option value="">定位考点</option></select>
     <button id="fit" type="button">适应视图</button>
@@ -119,20 +160,32 @@ button:focus-visible,select:focus-visible,#viewport:focus-visible { outline:2px 
       <output id="zoom-level">100%</output>
       <button id="zoom-in" type="button" aria-label="放大">+</button>
     </span>
+    </div>
+    <button id="download-notes" type="button" hidden>下载 Markdown</button>
   </div>
 </header>
-<main id="viewport" tabindex="0" aria-label="课程思维导图画布" aria-describedby="canvas-help">
+<main class="workspace">
+<section id="viewport" role="tabpanel" tabindex="0" aria-labelledby="map-tab" aria-describedby="canvas-help">
   <div id="stage">
     <svg id="links" width="1" height="1" aria-hidden="true"></svg>
     <div id="cards"></div>
   </div>
   <noscript>请启用 JavaScript 使用导图。</noscript>
+</section>
+<section id="notes" class="notes" role="tabpanel" aria-labelledby="notes-tab" hidden>
+  <nav id="note-nav" class="note-nav" aria-label="笔记目录"></nav>
+  <div class="note-scroll">
+    <article id="note-article" class="note-article"></article>
+  </div>
+</section>
 </main>
 <footer class="help" id="canvas-help">
+  <span id="map-help">
   <span>点击卡片展开或收起 · 拖动卡片移动 · 拖动空白处平移</span>
   <span><kbd>Ctrl</kbd> + 滚轮或双指捏合缩放</span>
-  <span id="math-status" role="status">正在加载公式排版</span>
   <span class="sr-only">方向键移动聚焦的画布或卡片，Enter 或空格展开或收起卡片。</span>
+  </span>
+  <span id="math-status" role="status">正在加载公式排版</span>
 </footer>
 <div id="announcement" class="sr-only" aria-live="polite"></div>
 <script id="course-data" type="application/json">
@@ -149,6 +202,10 @@ const cardLayer = document.querySelector('#cards');
 const linkLayer = document.querySelector('#links');
 const jump = document.querySelector('#jump');
 const announcement = document.querySelector('#announcement');
+const notes = document.querySelector('#notes');
+const noteNav = document.querySelector('#note-nav');
+const noteArticle = document.querySelector('#note-article');
+const tabs = [...document.querySelectorAll('.view-tabs [role="tab"]')];
 const svgNS = 'http://www.w3.org/2000/svg';
 const courseData = JSON.parse(document.querySelector('#course-data').textContent);
 const labels = {course:'课程', chapter:'章节', topic:'考点', example:'例题'};
@@ -183,7 +240,10 @@ let geometry;
 let gesture;
 let pinch;
 let formulaReady = false;
+let notesRendered = false;
+let stackingOrder = 0;
 const cardSizes = new ResizeObserver(entries => {
+  if (viewport.hidden) return;
   for (const {target} of entries) {
     const node = nodes.get(target.dataset.id);
     if (target.hidden) continue;
@@ -197,6 +257,152 @@ function make(tag, className, value) {
   if (className) el.className = className;
   if (value) el.textContent = value;
   return el;
+}
+
+function appendContent(node, content) {
+  if (Array.isArray(node.body)) {
+    const list = make(['solution','method'].includes(node.kind) ? 'ol' : 'ul');
+    for (const item of node.body) {
+      const entry = make('li');
+      entry.append(make('div','math-text',item));
+      list.append(entry);
+    }
+    content.append(list);
+  } else {
+    content.append(make('p','math-text',node.body));
+  }
+  if (node.result) content.append(make('p','result math-text','最终结果　$' + node.result + '$'));
+  if (hasEmbeddedImage(node)) {
+    const image = make('img');
+    Object.assign(image,{src:node.image.src,alt:node.image.alt,width:node.image.width,height:node.image.height,draggable:false});
+    content.append(image);
+  }
+}
+
+function hasEmbeddedImage(node) {
+  return node.image && /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[a-z0-9+/=]+$/i.test(node.image.src);
+}
+
+function noteTitle(node) {
+  if (node.kind === 'example') return '例题 · ' + node.title;
+  return node.label ? node.label + ' · ' + node.title : node.title;
+}
+
+function buildNotes() {
+  function addSection(node, depth = 0) {
+    const heading = make('h' + (depth+2),'',noteTitle(node));
+    heading.id = 'note-' + node.id;
+    heading.tabIndex = -1;
+    noteArticle.append(heading);
+    if (node.body) {
+      const content = make('div','body');
+      appendContent(node,content);
+      noteArticle.append(content);
+    }
+    for (const child of node.children || []) addSection(child,depth+1);
+  }
+
+  function noteLink(node) {
+    const link = make('a',node.kind === 'chapter' ? 'chapter-link' : '',noteTitle(node));
+    link.href = '#note-' + node.id;
+    return link;
+  }
+
+  addSection(course);
+  const rootLink = noteLink(course);
+  rootLink.setAttribute('aria-current','location');
+  noteNav.append(rootLink);
+  const chapters = make('ul');
+  for (const chapter of course.children) {
+    const item = make('li');
+    const topics = make('ul');
+    for (const topic of chapter.children) {
+      const entry = make('li');
+      entry.append(noteLink(topic));
+      topics.append(entry);
+    }
+    item.append(noteLink(chapter),topics);
+    chapters.append(item);
+  }
+  noteNav.append(chapters);
+}
+
+noteNav.addEventListener('click',event => {
+  const link = event.target.closest('a');
+  if (!link) return;
+  const heading = document.getElementById(link.hash.slice(1));
+  if (!heading) return;
+  event.preventDefault();
+  noteNav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  link.setAttribute('aria-current','location');
+  heading.scrollIntoView({block:'start'});
+  heading.focus({preventScroll:true});
+});
+
+function makeMarkdown(node, depth = 1) {
+  const title = noteTitle(node).replace(/\s+/g,' ').trim();
+  const parts = ['#'.repeat(depth) + ' ' + title];
+  if (Array.isArray(node.body)) {
+    const ordered = ['solution','method'].includes(node.kind);
+    parts.push(node.body.map((item,index) => {
+      const marker = ordered ? (index+1) + '. ' : '- ';
+      return marker + item.replace(/\r?\n/g,'\n' + ' '.repeat(marker.length));
+    }).join('\n'));
+  } else if (node.body) {
+    parts.push(node.body);
+  }
+  if (node.result) parts.push('**最终结果**　$' + node.result + '$');
+  if (hasEmbeddedImage(node)) {
+    const alt = node.image.alt.replace(/[[\]\\]/g,'\\$&');
+    parts.push('![' + alt + '](' + node.image.src + ')');
+  }
+  for (const child of node.children || []) parts.push(makeMarkdown(child,depth+1));
+  return parts.join('\n\n');
+}
+
+document.querySelector('#download-notes').addEventListener('click',() => {
+  const url = URL.createObjectURL(new Blob([makeMarkdown(course),'\n'],{type:'text/markdown;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = course.title.replace(/[<>:"/\\|?*]/g,'-') + '.md';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+});
+
+function renderNoteMath() {
+  if (!formulaReady || notesRendered || !noteArticle.firstChild) return;
+  typesetMath(noteArticle);
+  notesRendered = true;
+}
+
+function showView(tab) {
+  const showingNotes = tab.id === 'notes-tab';
+  for (const selection of tabs) {
+    selection.setAttribute('aria-selected',String(selection === tab));
+    selection.tabIndex = selection === tab ? 0 : -1;
+  }
+  viewport.hidden = showingNotes;
+  notes.hidden = !showingNotes;
+  document.querySelector('#map-tools').hidden = showingNotes;
+  document.querySelector('#map-help').hidden = showingNotes;
+  document.querySelector('#download-notes').hidden = !showingNotes;
+  if (showingNotes) {
+    if (!noteArticle.firstChild) buildNotes();
+    renderNoteMath();
+  } else {
+    syncBranch(course,true);
+  }
+}
+
+for (const [index,tab] of tabs.entries()) {
+  tab.addEventListener('click',() => showView(tab));
+  tab.addEventListener('keydown',event => {
+    const next = {ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    showView(tabs[next]);
+    tabs[next].focus();
+  });
 }
 
 function makeDisclosure() {
@@ -238,19 +444,7 @@ function mount(node, parent = null, depth = 0) {
   if (node.body) {
     const content = node.content = make('div','body');
     content.id = node.id + '-body';
-    if (Array.isArray(node.body)) {
-      const list = make(['solution','method'].includes(node.kind) ? 'ol' : 'ul');
-      for (const item of node.body) list.append(make('li','math-text',item));
-      content.append(list);
-    } else {
-      content.append(make('p','math-text',node.body));
-    }
-    if (node.result) content.append(make('p','result math-text','最终结果　$' + node.result + '$'));
-    if (node.image && /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,/i.test(node.image.src)) {
-      const image = make('img');
-      Object.assign(image,{src:node.image.src,alt:node.image.alt,width:node.image.width,height:node.image.height,draggable:false});
-      content.append(image);
-    }
+    appendContent(node,content);
     card.append(content);
     if (!node.children) heading.setAttribute('aria-controls',content.id);
   }
@@ -271,11 +465,15 @@ function mount(node, parent = null, depth = 0) {
   for (const child of node.children || []) mount(child,node,depth+1);
 }
 
-function renderFormulas(node) {
-  if (!formulaReady || !node.content || node.rendered) return;
-  renderMathInElement(node.content,{delimiters:[
+function typesetMath(container) {
+  renderMathInElement(container,{delimiters:[
     {left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}
   ],throwOnError:false});
+}
+
+function renderFormulas(node) {
+  if (!formulaReady || !node.content || node.rendered) return;
+  typesetMath(node.content);
   node.rendered = true;
 }
 
@@ -340,23 +538,28 @@ function placeChildren(parent) {
   const span = children.reduce((total,child) => total+subtreeHeight(child),0)+(children.length-1)*gap;
   let top = Math.max(0,parent.y+(parent.heading.offsetHeight-span)/2);
   for (const child of children) {
+    const centerOffset = (child.span-child.reservedHeight)/2;
     if (!Number.isFinite(child.x)) {
       const x = parent.x+parent.width+geometry.columnGap;
-      const ideal = top+(child.span-child.reservedHeight)/2;
-      moveNode(child,x,freeTop(child,x,ideal));
+      moveNode(child,x,freeTop(child,x,top+centerOffset));
     }
-    top = Math.max(top+child.span,child.y+child.reservedHeight)+gap;
+    top = Math.max(top,child.y-centerOffset)+child.span+gap;
     placeChildren(child);
     paintEdge(child.incoming);
   }
 }
 
 function changeOpen(node) {
+  raiseCard(node);
   if (!node.content && !node.children?.length) return;
   node.open = !node.open;
   syncBranch(node,true);
   placeChildren(node);
   for (const edge of node.edges) paintEdge(edge);
+}
+
+function raiseCard(node) {
+  node.card.style.zIndex = ++stackingOrder;
 }
 
 function moveNode(node,x,y) {
@@ -396,6 +599,7 @@ function fitView(initial = false) {
 }
 
 function resetLayout() {
+  stackingOrder = 0;
   const compact = viewport.clientWidth < 620;
   const widths = compact ? [208,176,224,288,288] : [248,204,256,352,352];
   const columnGap = compact ? 44 : 64;
@@ -404,6 +608,7 @@ function resetLayout() {
     node.open = node.initialOpen;
     node.x = node.y = undefined;
     node.reservedHeight = 0;
+    node.card.style.zIndex = '';
     node.card.style.width = widths[node.depth]+'px';
   }
   syncBranch(course,true);
@@ -441,7 +646,10 @@ function updateGesture(event) {
     gesture.dragging = true;
     if (event.type === 'pointermove') viewport.setPointerCapture(event.pointerId);
     viewport.classList.add('dragging');
-    gesture.node?.card.classList.add('moving');
+    if (gesture.node) {
+      raiseCard(gesture.node);
+      gesture.node.card.classList.add('moving');
+    }
     window.getSelection()?.removeAllRanges();
   }
   if (gesture.node) {
@@ -501,6 +709,7 @@ function moveWithKeys(event,node) {
   event.preventDefault();
   const [x,y,direction] = delta;
   if (node) {
+    raiseCard(node);
     moveNode(node,node.x+x*16/view.scale,node.y+y*16/view.scale);
     announcement.textContent = node.title + ' ' + direction;
   } else {
@@ -593,7 +802,8 @@ window.addEventListener('load',async () => {
   await Promise.allSettled(mathFonts.map(face => face.load()));
   formulaReady = true;
   status.textContent = '';
-  syncBranch(course,true);
+  if (!viewport.hidden) syncBranch(course,true);
+  if (!notes.hidden) renderNoteMath();
 });
 </script>
 </body>
