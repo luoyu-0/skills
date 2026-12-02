@@ -9,7 +9,7 @@
 | [git-delivery](./skills/git-delivery/SKILL.md) | 评估并提交 Git 仓库修改、创建 PR，以及结合本地运行效果审核远程 PR。 |
 | [skill-maker](./skills/skill-maker/SKILL.md) | 主动调用后创建或改进技能，澄清关键需求并进行验证。 |
 | [repo-learner](./skills/repo-learner/SKILL.md) | 主动调用后生成四层知识文档和可下钻的本地仓库学习页面。 |
-| [course-mindmap](./skills/course-mindmap/SKILL.md) | 使用 [HTML 模板](./skills/course-mindmap/assets/mindmap.html) 将课程考点、公式与例题整理成可拖拽、可折叠的单文件脑图。 |
+| [course-mindmap](./skills/course-mindmap/SKILL.md) | 使用 [HTML 模板](./skills/course-mindmap/assets/mindmap.html) 生成可交互的单文件课程导图，支持框选移动和 Markdown 笔记导出。 |
 
 ## 如何使用
 
@@ -43,6 +43,14 @@ node --check skills/repo-learner/assets/app.js
 ```
 
 浏览器行为测试为可选开发检查：已有 Playwright 和浏览器时运行 `node skills/repo-learner/tests/browser.cjs`，通过 `BROWSER_PATH` 指定浏览器；测试不会下载依赖。具体结果见 [验证记录](./skills/repo-learner/tests/VALIDATION.md)。技能使用不依赖这些开发工具。
+
+### 课程复习导图
+
+将 `course-mindmap` 的整个目录放到所用工具的技能目录，再提供课程复习范围、讲义或考点。可用 `$course-mindmap 根据这份复习提纲生成导图` 主动调用。
+
+- 按住 Ctrl 和鼠标左键拖出选区，再拖动任一选中卡片即可整组移动。按 Esc 清除选择。
+- 展开分支时，新增卡片优先按树中的上下顺序找空位，并保留已有卡片的坐标。
+- 切换到「Markdown 笔记」可通过目录跳转并下载 `.md` 文件。思维导图与笔记使用同一份课程数据。首次加载 KaTeX 公式排版需要联网。
 
 ## 如何参与贡献
 
@@ -78,3 +86,7 @@ node --check skills/repo-learner/assets/app.js
         ├── scripts/
         └── tests/
 ```
+
+## 许可证
+
+本仓库使用 [MIT License](./LICENSE)。第三方材料适用其各自的许可。
