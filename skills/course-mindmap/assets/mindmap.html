@@ -91,6 +91,11 @@ button:focus-visible,select:focus-visible,a:focus-visible,#viewport:focus-visibl
 [hidden] { display:none!important }
 #viewport.dragging,#viewport.dragging .card { cursor:grabbing }
 .card.moving { border-color:var(--ink) }
+.card.is-selected { outline:2px solid var(--ink); outline-offset:2px }
+#selection-box {
+  position:absolute; pointer-events:none; z-index:1; border:1px solid var(--ink); background:#284e6620;
+}
+#viewport.selecting,#viewport.selecting .card { cursor:crosshair }
 .notes {
   flex:1; min-height:0; display:grid; grid-template-columns:clamp(208px,21vw,292px) minmax(0,1fr); background:var(--paper);
 }
@@ -170,6 +175,7 @@ button:focus-visible,select:focus-visible,a:focus-visible,#viewport:focus-visibl
     <svg id="links" width="1" height="1" aria-hidden="true"></svg>
     <div id="cards"></div>
   </div>
+  <div id="selection-box" aria-hidden="true" hidden></div>
   <noscript>请启用 JavaScript 使用导图。</noscript>
 </section>
 <section id="notes" class="notes" role="tabpanel" aria-labelledby="notes-tab" hidden>
@@ -183,7 +189,8 @@ button:focus-visible,select:focus-visible,a:focus-visible,#viewport:focus-visibl
   <span id="map-help">
   <span>点击卡片展开或收起 · 拖动卡片移动 · 拖动空白处平移</span>
   <span><kbd>Ctrl</kbd> + 滚轮或双指捏合缩放</span>
-  <span class="sr-only">方向键移动聚焦的画布或卡片，Enter 或空格展开或收起卡片。</span>
+  <span><kbd>Ctrl</kbd> + 左键框选，拖动选中卡片整组移动</span>
+  <span class="sr-only">Ctrl + 空格切换卡片选中状态，Esc 清除选中。方向键移动画布或卡片，Enter 或空格展开或收起卡片。</span>
   </span>
   <span id="math-status" role="status">正在加载公式排版</span>
 </footer>
@@ -205,6 +212,8 @@ const announcement = document.querySelector('#announcement');
 const notes = document.querySelector('#notes');
 const noteNav = document.querySelector('#note-nav');
 const noteArticle = document.querySelector('#note-article');
+const selectionBox = document.querySelector('#selection-box');
+const selectedCards = new Set();
 const tabs = [...document.querySelectorAll('.view-tabs [role="tab"]')];
 const svgNS = 'http://www.w3.org/2000/svg';
 const courseData = JSON.parse(document.querySelector('#course-data').textContent);
@@ -422,6 +431,7 @@ function makeDisclosure() {
 function mount(node, parent = null, depth = 0) {
   node.parent = parent;
   node.depth = depth;
+  node.treeOrder = nodes.size;
   node.initialOpen = node.open;
   node.edges = [];
   const card = node.card = make('article','card');
@@ -489,6 +499,7 @@ function syncBranch(node, shown) {
   if (node.incoming) node.incoming.path.style.display = shown ? '' : 'none';
   if (!shown && node.card.hidden) return;
   node.card.hidden = !shown;
+  if (!shown && selectedCards.has(node)) selectCard(node,false);
   if (shown) {
     node.heading.setAttribute('aria-expanded',String(node.open));
     if (node.content) {
@@ -519,16 +530,42 @@ function positionInitial(node, top) {
   }
 }
 
-function freeTop(node, x, top) {
+function freeTop(node, x, preferred, minimum, followingHeight) {
   const neighbors = [...nodes.values()].filter(other =>
     other !== node && Number.isFinite(other.x) &&
     other.x < x+node.width && other.x+other.width > x
   ).sort((a,b) => a.y-b.y);
+
+  // 按树序限定优先区间，手动移入的卡片只参与碰撞检测。
+  let orderedMin = minimum;
+  let orderedMax = Infinity;
   for (const other of neighbors) {
-    if (top+node.reservedHeight+gap <= other.y) break;
-    top = Math.max(top,other.y+other.reservedHeight+gap);
+    if (other.depth !== node.depth || other.manuallyMoved) continue;
+    if (other.treeOrder < node.treeOrder) {
+      orderedMin = Math.max(orderedMin,other.y+other.reservedHeight+gap);
+    } else {
+      orderedMax = Math.min(orderedMax,other.y-node.reservedHeight-gap-followingHeight);
+    }
   }
-  return top;
+
+  let start = minimum;
+  let nearest;
+  let nearestOrdered;
+  for (const other of [...neighbors,null]) {
+    const end = other ? other.y-node.reservedHeight-gap : Infinity;
+    if (start <= end) {
+      const candidate = Math.max(start,Math.min(end,preferred));
+      if (nearest === undefined || Math.abs(candidate-preferred) < Math.abs(nearest-preferred)) nearest = candidate;
+      const lower = Math.max(start,orderedMin);
+      const upper = Math.min(end,orderedMax);
+      if (lower <= upper) {
+        const ordered = Math.max(lower,Math.min(upper,preferred));
+        if (nearestOrdered === undefined || Math.abs(ordered-preferred) < Math.abs(nearestOrdered-preferred)) nearestOrdered = ordered;
+      }
+    }
+    if (other) start = Math.max(start,other.y+other.reservedHeight+gap);
+  }
+  return nearestOrdered ?? nearest;
 }
 
 // 新节点会避让已占用的位置，手动移动过或暂时隐藏的卡片也保留位置。
@@ -536,14 +573,19 @@ function placeChildren(parent) {
   if (!parent.open || !parent.children?.length) return;
   const children = parent.children;
   const span = children.reduce((total,child) => total+subtreeHeight(child),0)+(children.length-1)*gap;
-  let top = Math.max(0,parent.y+(parent.heading.offsetHeight-span)/2);
+  let top = parent.y+(parent.heading.offsetHeight-span)/2;
+  let minimum = -Infinity;
+  let followingHeight = children.reduce((total,child) =>
+    total+(Number.isFinite(child.x) ? 0 : child.reservedHeight+gap),0);
   for (const child of children) {
     const centerOffset = (child.span-child.reservedHeight)/2;
     if (!Number.isFinite(child.x)) {
+      followingHeight -= child.reservedHeight+gap;
       const x = parent.x+parent.width+geometry.columnGap;
-      moveNode(child,x,freeTop(child,x,top+centerOffset));
+      moveNode(child,x,freeTop(child,x,top+centerOffset,minimum,followingHeight));
     }
-    top = Math.max(top,child.y-centerOffset)+child.span+gap;
+    top += child.span+gap;
+    minimum = Math.max(minimum,child.y+child.reservedHeight+gap);
     placeChildren(child);
     paintEdge(child.incoming);
   }
@@ -562,10 +604,14 @@ function raiseCard(node) {
   node.card.style.zIndex = ++stackingOrder;
 }
 
-function moveNode(node,x,y) {
+function positionCard(node,x,y) {
   node.x = x;
   node.y = y;
   node.card.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+}
+
+function moveNode(node,x,y) {
+  positionCard(node,x,y);
   for (const edge of node.edges) paintEdge(edge);
 }
 
@@ -600,6 +646,7 @@ function fitView(initial = false) {
 
 function resetLayout() {
   stackingOrder = 0;
+  clearSelection();
   const compact = viewport.clientWidth < 620;
   const widths = compact ? [208,176,224,288,288] : [248,204,256,352,352];
   const columnGap = compact ? 44 : 64;
@@ -607,6 +654,7 @@ function resetLayout() {
   for (const node of nodes.values()) {
     node.open = node.initialOpen;
     node.x = node.y = undefined;
+    node.manuallyMoved = false;
     node.reservedHeight = 0;
     node.card.style.zIndex = '';
     node.card.style.width = widths[node.depth]+'px';
@@ -615,6 +663,63 @@ function resetLayout() {
   subtreeHeight(course);
   positionInitial(course,0);
   fitView(true);
+}
+
+function selectCard(node, selected) {
+  if (selected) selectedCards.add(node);
+  else selectedCards.delete(node);
+  node.card.classList.toggle('is-selected',selected);
+}
+
+function clearSelection() {
+  for (const node of selectedCards) selectCard(node,false);
+}
+
+function selectionBounds(event) {
+  const area = viewport.getBoundingClientRect();
+  const x = Math.max(0,Math.min(area.width,event.clientX-area.left));
+  const y = Math.max(0,Math.min(area.height,event.clientY-area.top));
+  return {
+    left:Math.min(gesture.clientX-area.left,x), right:Math.max(gesture.clientX-area.left,x),
+    top:Math.min(gesture.clientY-area.top,y), bottom:Math.max(gesture.clientY-area.top,y)
+  };
+}
+
+function drawSelection({left,right,top,bottom}) {
+  Object.assign(selectionBox.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
+  selectionBox.hidden = false;
+}
+
+function selectInBounds({left,right,top,bottom}) {
+  clearSelection();
+  for (const node of nodes.values()) {
+    if (node.card.hidden) continue;
+    const x = node.x*view.scale+view.x;
+    const y = node.y*view.scale+view.y;
+    if (x < right && x+node.width*view.scale > left && y < bottom && y+node.height*view.scale > top) {
+      selectCard(node,true);
+    }
+  }
+  announcement.textContent = '已选中 ' + selectedCards.size + ' 张卡片';
+}
+
+function startCardMove(node) {
+  if (!selectedCards.has(node)) clearSelection();
+  const cards = selectedCards.size ? [...selectedCards] : [node];
+  cards.sort((a,b) => Number(a.card.style.zIndex)-Number(b.card.style.zIndex));
+  for (const member of cards) if (member !== node) raiseCard(member);
+  raiseCard(node);
+  return cards.map(member => ({node:member,x:member.x,y:member.y}));
+}
+
+function moveCards(origins, dx, dy) {
+  const edges = new Set();
+  for (const {node,x,y} of origins) {
+    node.manuallyMoved = true;
+    positionCard(node,x+dx,y+dy);
+    for (const edge of node.edges) edges.add(edge);
+  }
+  for (const edge of edges) paintEdge(edge);
 }
 
 viewport.addEventListener('pointerdown',event => {
@@ -630,9 +735,9 @@ viewport.addEventListener('pointerdown',event => {
   }
   if (gesture) return;
   const card = event.target.closest('.card');
-  const node = card ? nodes.get(card.dataset.id) : null;
-  const origin = node || view;
-  gesture = {pointer:event.pointerId,node,clientX:event.clientX,clientY:event.clientY,x:origin.x,y:origin.y,dragging:false};
+  const selecting = event.pointerType === 'mouse' && event.ctrlKey;
+  const node = card && !selecting ? nodes.get(card.dataset.id) : null;
+  gesture = {pointer:event.pointerId,selecting,node,clientX:event.clientX,clientY:event.clientY,x:view.x,y:view.y,dragging:false};
   event.preventDefault();
 });
 viewport.addEventListener('selectstart',event => event.preventDefault());
@@ -645,15 +750,17 @@ function updateGesture(event) {
     if (Math.hypot(dx,dy) < 5) return;
     gesture.dragging = true;
     if (event.type === 'pointermove') viewport.setPointerCapture(event.pointerId);
-    viewport.classList.add('dragging');
+    viewport.classList.add(gesture.selecting ? 'selecting' : 'dragging');
     if (gesture.node) {
-      raiseCard(gesture.node);
+      gesture.origins = startCardMove(gesture.node);
       gesture.node.card.classList.add('moving');
     }
     window.getSelection()?.removeAllRanges();
   }
-  if (gesture.node) {
-    moveNode(gesture.node,gesture.x+dx/view.scale,gesture.y+dy/view.scale);
+  if (gesture.selecting) {
+    drawSelection(selectionBounds(event));
+  } else if (gesture.node) {
+    moveCards(gesture.origins,dx/view.scale,dy/view.scale);
   } else {
     view.x = gesture.x+dx;
     view.y = gesture.y+dy;
@@ -674,11 +781,12 @@ window.addEventListener('pointermove',event => {
   else updateGesture(event);
 });
 function clearGesture() {
-  const {node,dragging} = gesture;
+  const completed = gesture;
   gesture = null;
-  viewport.classList.remove('dragging');
-  node?.card.classList.remove('moving');
-  return {node,dragging};
+  viewport.classList.remove('dragging','selecting');
+  selectionBox.hidden = true;
+  completed.node?.card.classList.remove('moving');
+  return completed;
 }
 function endGesture(event) {
   if (touches.delete(event.pointerId) && pinch) {
@@ -689,12 +797,20 @@ function endGesture(event) {
   if (gesture?.pointer !== event.pointerId) return;
   if (event.type === 'pointerup') {
     updateGesture(event);
-    if (!gesture.dragging) (gesture.node?.heading || viewport).focus({preventScroll:true});
+    if (gesture.selecting) {
+      if (gesture.dragging) selectInBounds(selectionBounds(event));
+      viewport.focus({preventScroll:true});
+    } else if (!gesture.dragging) {
+      (gesture.node?.heading || viewport).focus({preventScroll:true});
+    }
   }
-  const {node,dragging} = clearGesture();
-  if (event.type !== 'pointerup') return;
-  if (dragging && node) announcement.textContent = '已移动 ' + node.title;
-  if (!dragging && node) changeOpen(node);
+  const {node,dragging,selecting,origins} = clearGesture();
+  if (event.type !== 'pointerup' || selecting) return;
+  if (dragging && node) announcement.textContent = origins.length>1 ? '已移动 ' + origins.length + ' 张卡片' : '已移动 ' + node.title;
+  if (!dragging) {
+    if (!selectedCards.has(node)) clearSelection();
+    if (node) changeOpen(node);
+  }
 }
 for (const event of ['pointerup','pointercancel']) window.addEventListener(event,endGesture);
 window.addEventListener('blur',() => {
@@ -704,14 +820,20 @@ window.addEventListener('blur',() => {
 });
 
 function moveWithKeys(event,node) {
+  if (node && event.ctrlKey && event.code === 'Space') {
+    event.preventDefault();
+    selectCard(node,!selectedCards.has(node));
+    announcement.textContent = '已选中 ' + selectedCards.size + ' 张卡片';
+    return;
+  }
   const delta = {ArrowLeft:[-1,0,'左移'],ArrowRight:[1,0,'右移'],ArrowUp:[0,-1,'上移'],ArrowDown:[0,1,'下移']}[event.key];
   if (!delta) return;
   event.preventDefault();
   const [x,y,direction] = delta;
   if (node) {
-    raiseCard(node);
-    moveNode(node,node.x+x*16/view.scale,node.y+y*16/view.scale);
-    announcement.textContent = node.title + ' ' + direction;
+    const origins = startCardMove(node);
+    moveCards(origins,x*16/view.scale,y*16/view.scale);
+    announcement.textContent = origins.length>1 ? origins.length + ' 张卡片' + direction : node.title + ' ' + direction;
   } else {
     view.x += x*40;
     view.y += y*40;
@@ -761,6 +883,13 @@ viewport.addEventListener('wheel',event => {
 },{passive:false});
 
 viewport.addEventListener('keydown',event => {
+  if (event.key === 'Escape') {
+    if (gesture?.selecting) clearGesture();
+    if (selectedCards.size) {
+      clearSelection();
+      announcement.textContent = '已清除选中卡片';
+    }
+  }
   if (event.target === viewport) moveWithKeys(event,null);
 });
 viewport.addEventListener('focusin',event => {
