@@ -23,14 +23,12 @@ description: <能力与适用场景>
 
 `references/` 只保存按需读取的细节，必须从入口说明何时读取；`scripts/` 放重复执行更可靠的操作；`assets/` 放输出使用的模板或资源。不要为简单技能创建空目录、重复说明或无关测试设施。
 
-## 调用配置
+## 调用约定
 
 是否显式调用由目标技能需求决定，不能因为创建者仅主动调用就给所有产物添加相同限制。
 
-- Claude Code 显式调用：frontmatter 添加 `disable-model-invocation: true`，使用 `/技能名称`。
-- Codex 显式调用：`agents/openai.yaml` 添加 `policy.allow_implicit_invocation: false`，使用 `$技能名称`。
-- 允许自动调用时不添加禁用配置；用户明确要求修改策略时才调整已有配置。
+- 用户只要求行为约定时，在 `SKILL.md` 中写明何时由用户主动调用；这种文字约定依赖 Agent 遵循，不能保证宿主阻止隐式调用。
+- 用户明确要求平台级强制控制时，再按目标平台的当前规范添加配置并实测；不要默认生成 `agents/` 目录。
+- 用户明确要求修改调用策略时才调整已有配置，新技能不继承 `skill-maker` 的调用约定。
 
-两个平台配置各有职责；校验工具应允许已知的平台扩展字段。其他平台由用户显式提供文件并要求执行，不承诺其加载行为。
-
-依据：[Claude Code](https://code.claude.com/docs/en/skills)、[Codex](https://learn.chatgpt.com/docs/build-skills)。实际适配时核对安装版本和对应说明。
+其他平台由用户显式提供文件并要求执行，不承诺其加载行为。
