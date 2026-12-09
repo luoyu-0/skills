@@ -10,143 +10,316 @@
 <style>
 :root {
   color-scheme:light;
-  font:15px/1.5 "Microsoft YaHei UI","PingFang SC",sans-serif;
-  color:#262621;
-  background:#f5f4f0;
+  font:15px/1.55 "Microsoft YaHei UI","PingFang SC","Hiragino Sans GB",sans-serif;
+  color:#242420;
+  background:#f4f2ec;
+  --canvas:#f4f2ec;
+  --canvas-dot:rgba(40,78,102,.15);
   --paper:#fcfbf8;
+  --surface:#f6f4ee;
+  --hover:#eeece4;
   --ink:#284e66;
-  --muted:#625f56;
-  --line:#d9d6cd;
+  --ink-strong:#1f3e52;
+  --ink-soft:rgba(40,78,102,.09);
+  --ink-border:rgba(40,78,102,.32);
+  --muted:#656259;
+  --line:#dedbd2;
+  --line-strong:#c9c5b9;
+  --shadow-sm:0 1px 2px rgba(36,36,32,.05),0 3px 10px rgba(36,36,32,.04);
+  --shadow-md:0 6px 20px rgba(36,36,32,.1),0 2px 6px rgba(36,36,32,.05);
+  --shadow-lg:0 14px 32px rgba(36,36,32,.14),0 4px 10px rgba(36,36,32,.08);
+  --radius-sm:6px;
+  --radius-md:8px;
+  --radius-lg:10px;
+  --ease:cubic-bezier(.2,.8,.2,1);
 }
 * { box-sizing:border-box }
-body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden }
+body { margin:0; height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden; background:var(--canvas) }
 button,select { font:inherit; color:inherit }
 button { cursor:pointer }
-button:focus-visible,select:focus-visible,a:focus-visible,#viewport:focus-visible { outline:2px solid var(--ink); outline-offset:3px }
-.masthead {
-  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px 32px;
-  padding:16px clamp(16px,3vw,40px); background:var(--paper); border-bottom:1px solid var(--line);
+button:disabled,select:disabled { cursor:not-allowed; opacity:.5 }
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible,#viewport:focus-visible {
+  outline:2px solid var(--ink); outline-offset:2px;
 }
+
+.masthead {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px 24px;
+  padding:12px clamp(16px,3vw,36px); background:var(--paper); border-bottom:1px solid var(--line);
+}
+.masthead-title { min-width:0 }
 .masthead h1 {
-  margin:0; font:500 clamp(20px,3vw,30px)/1.2 "Noto Serif SC","Songti SC",SimSun,serif;
+  margin:0; font:500 clamp(19px,2.4vw,26px)/1.25 "Noto Serif SC","Songti SC",SimSun,serif;
+  text-wrap:balance; letter-spacing:.01em;
 }
 .masthead p { margin:4px 0 0; font-size:12px; color:var(--muted) }
-.toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
-.view-tabs { display:flex; gap:12px; flex:none; white-space:nowrap }
-.toolbar select,.toolbar button {
-  min-height:36px; padding:4px 8px; background:var(--paper); border:1px solid var(--line); border-radius:4px;
+
+.toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
+.view-tabs {
+  display:inline-flex; gap:2px; padding:3px; flex:none; white-space:nowrap;
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md);
 }
-.toolbar select { min-width:152px; max-width:240px }
-.toolbar button:hover,.toolbar select:hover { background:#efede6 }
-.toolbar .view-tabs button { padding-inline:4px; border:0; border-block-end:2px solid transparent; border-radius:0 }
-.toolbar .view-tabs button[aria-selected="true"] { color:var(--ink); border-block-end-color:currentColor }
+.view-tabs button {
+  min-height:30px; padding:4px 12px; border:0; border-radius:var(--radius-sm);
+  background:transparent; color:var(--muted); font-size:13px; font-weight:500;
+  transition:background 140ms var(--ease),color 140ms var(--ease),box-shadow 140ms var(--ease);
+}
+.view-tabs button:hover { color:#242420 }
+.view-tabs button[aria-selected="true"] {
+  background:var(--paper); color:var(--ink); box-shadow:0 1px 2px rgba(36,36,32,.08);
+}
+.toolbar select,.toolbar .tool-btn {
+  min-height:36px; padding:4px 10px; background:var(--paper); border:1px solid var(--line);
+  border-radius:var(--radius-sm); font-size:13px;
+  transition:background 140ms var(--ease),border-color 140ms var(--ease),color 140ms var(--ease);
+}
+.toolbar select { min-width:168px; max-width:256px }
+.toolbar .tool-btn:hover:not(:disabled),.toolbar select:hover:not(:disabled) {
+  background:var(--hover); border-color:var(--line-strong);
+}
+.toolbar .tool-btn[aria-pressed="true"] {
+  background:var(--ink-soft); border-color:var(--ink-border); color:var(--ink);
+}
+.note-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+
 .workspace { flex:1; min-height:0; display:flex; flex-direction:column }
-.zoom-controls {
-  display:inline-flex; align-items:stretch; border:1px solid var(--line); border-radius:4px; background:var(--paper);
-}
-.zoom-controls button { min-width:36px; min-height:34px; border:0; border-radius:3px }
-#zoom-level {
-  display:grid; place-items:center; min-width:44px; padding-inline:4px; border-inline:1px solid var(--line);
-  font-variant-numeric:tabular-nums; font-size:12px; color:var(--muted);
-}
 #viewport {
   flex:1; min-height:0; position:relative; overflow:clip; isolation:isolate;
   cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none;
+  background-color:var(--canvas);
+  background-image:radial-gradient(circle,var(--canvas-dot) 1.1px,transparent 1.1px);
+  background-size:var(--grid-size,24px) var(--grid-size,24px);
+  background-position:var(--grid-x,0px) var(--grid-y,0px);
 }
 #viewport:focus-visible { outline-offset:-4px }
-#stage { position:absolute; inset:0 auto auto 0; width:0; height:0; transform-origin:0 0 }
+#stage { position:absolute; inset:0 auto auto 0; width:0; height:0; transform-origin:0 0; z-index:0 }
 #links { position:absolute; overflow:visible; pointer-events:none }
-#links path { fill:none; stroke:#8497a3; stroke-width:1.35; vector-effect:non-scaling-stroke }
+#links path {
+  fill:none; stroke:#90a2ad; stroke-width:1.4; stroke-linecap:round;
+  vector-effect:non-scaling-stroke;
+  transition:stroke 160ms var(--ease),opacity 160ms var(--ease),stroke-width 160ms var(--ease);
+}
+#links.has-active path { opacity:.28 }
+#links.has-active path.is-active { stroke:var(--ink); stroke-width:2.1; opacity:1 }
+
 .card {
   position:absolute; inset:0 auto auto 0; background:var(--paper); border:1px solid var(--line);
-  border-inline-start:2px solid var(--rule,#a4aaab); border-radius:4px; cursor:grab;
+  border-inline-start:3px solid var(--rule,#9aa3a8); border-radius:var(--radius-md);
+  box-shadow:var(--shadow-sm); cursor:grab;
+  transition:border-color 140ms var(--ease),box-shadow 160ms var(--ease);
 }
-.card:hover { border-color:#8698a2; border-inline-start-color:var(--rule,var(--ink)) }
-.card[data-kind="course"] { background:#284b60; color:white; border-color:#284b60 }
-.card[data-kind="chapter"] { --rule:#507285 }
-.card[data-kind="concept"] { --rule:#6c8170 }
-.card[data-kind="formula"] { --rule:#597f98 }
-.card[data-kind="example"] { --rule:#9a734a }
-.card[data-kind="solution"] { --rule:#93716d }
-.card[data-kind="method"] { --rule:#79758a }
+.card:hover { border-color:var(--ink-border); border-inline-start-color:var(--rule,var(--ink)); box-shadow:var(--shadow-md) }
+.card[data-kind="course"] {
+  background:var(--ink-strong); color:#fcfbf8; border-color:var(--ink-strong);
+  border-inline-start-color:#74a3bc; box-shadow:var(--shadow-md);
+}
+.card[data-kind="course"]:hover { border-color:#3a647c }
+.card[data-kind="chapter"] { --rule:#4b6f84 }
+.card[data-kind="concept"] { --rule:#5c7d67 }
+.card[data-kind="formula"] { --rule:#4a7694 }
+.card[data-kind="example"] { --rule:#9b7042 }
+.card[data-kind="solution"] { --rule:#8f6460 }
+.card[data-kind="method"] { --rule:#726b88 }
+
 .card-heading {
   width:100%; display:flex; align-items:center; gap:8px; min-height:44px;
   padding:8px 12px; border:0; background:transparent; text-align:start; cursor:inherit;
-  font-weight:600; line-height:1.35; border-radius:2px;
+  font-weight:600; line-height:1.4; border-radius:var(--radius-sm);
 }
-.card[data-kind="course"] .card-heading { color:inherit; font-size:17px }
-.label { flex:none; color:var(--muted); font-size:12px; font-weight:400; font-variant-numeric:tabular-nums }
-.card[data-kind="course"] .label { color:#e0edf2 }
-.title { flex:1; min-width:0; overflow-wrap:anywhere }
-.disclosure { width:16px; height:16px; flex:none; opacity:.8 }
+.card[data-kind="course"] .card-heading { color:inherit; font-size:16px; padding:12px 14px }
+.label {
+  flex:none; padding:2px 7px; border-radius:4px;
+  background:var(--surface); border:1px solid var(--line);
+  color:var(--muted); font-size:11px; font-weight:500; line-height:1.35;
+  font-variant-numeric:tabular-nums;
+}
+.card[data-kind="course"] .label {
+  background:rgba(255,255,255,.14); border-color:transparent; color:#e6f0f5;
+}
+.title { flex:1; min-width:0; overflow-wrap:anywhere; text-wrap:balance }
+.disclosure {
+  width:16px; height:16px; flex:none; opacity:.72;
+  transition:transform 160ms var(--ease),opacity 140ms var(--ease);
+}
+.card:hover .disclosure { opacity:1 }
 .card-heading[aria-expanded="true"] .disclosure { transform:rotate(90deg) }
-.body { border-top:1px solid var(--line); padding:12px 16px; font-size:14px; line-height:1.6; overflow-wrap:anywhere }
+
+.body {
+  border-top:1px solid var(--line); padding:12px 16px; font-size:14px; line-height:1.65;
+  overflow-wrap:anywhere;
+}
 .body ul,.body ol { margin:0; padding-inline-start:20px }
-.body li+li { margin-top:4px }
+.body li+li { margin-top:6px }
 .body p { margin:0 }
-.body .result { margin-top:8px; color:var(--ink) }
+.body .result {
+  margin-top:10px; padding-top:8px; border-top:1px dashed var(--line);
+  color:var(--ink); font-weight:500;
+}
 .math-text { overflow-x:auto; overflow-y:hidden; touch-action:none }
 .body .katex-display { margin:4px 0; text-align:left }
-.body img { display:block; width:100%; height:auto; margin-top:8px; background:#f3f1eb }
+.body img { display:block; width:100%; height:auto; margin-top:10px; border-radius:4px; background:#f0eee7 }
 [hidden] { display:none!important }
+
 #viewport.dragging,#viewport.dragging .card { cursor:grabbing }
-.card.moving { border-color:var(--ink) }
-.card.is-selected { outline:2px solid var(--ink); outline-offset:2px }
+.card.moving { border-color:var(--ink); box-shadow:var(--shadow-lg) }
+.card.is-selected {
+  outline:2px solid var(--ink); outline-offset:2px;
+  box-shadow:0 0 0 4px var(--ink-soft),var(--shadow-md);
+}
+.card.is-flash { animation:card-flash 900ms var(--ease) }
+@keyframes card-flash {
+  0% { box-shadow:0 0 0 0 rgba(40,78,102,.36),var(--shadow-md) }
+  40% { box-shadow:0 0 0 7px rgba(40,78,102,.18),var(--shadow-md) }
+  100% { box-shadow:var(--shadow-sm) }
+}
 #selection-box {
-  position:absolute; pointer-events:none; z-index:1; border:1px solid var(--ink); background:#284e6620;
+  position:absolute; pointer-events:none; z-index:8;
+  border:1px solid var(--ink); border-radius:3px; background:rgba(40,78,102,.12);
 }
 #viewport.selecting,#viewport.selecting .card { cursor:crosshair }
-.notes {
-  flex:1; min-height:0; display:grid; grid-template-columns:clamp(208px,21vw,292px) minmax(0,1fr); background:var(--paper);
+
+.canvas-dock {
+  position:absolute; right:16px; bottom:16px; z-index:10;
+  display:flex; align-items:center; gap:4px; padding:4px;
+  background:rgba(252,251,248,.92); backdrop-filter:blur(8px);
+  border:1px solid var(--line); border-radius:var(--radius-lg); box-shadow:var(--shadow-md);
 }
+.canvas-dock button {
+  min-height:32px; padding:4px 10px; border:0; border-radius:var(--radius-sm);
+  background:transparent; color:#242420; font-size:12px; font-weight:500; white-space:nowrap;
+  transition:background 140ms var(--ease),color 140ms var(--ease);
+}
+.canvas-dock button:hover:not(:disabled) { background:var(--hover); color:var(--ink) }
+.dock-sep { width:1px; height:18px; background:var(--line); margin-inline:2px; flex:none }
+.zoom-controls { display:inline-flex; align-items:center; gap:2px }
+.zoom-controls .zoom-step { min-width:30px; padding-inline:0; font-size:15px; line-height:1 }
+#zoom-level {
+  min-width:48px; padding:4px 6px; font-variant-numeric:tabular-nums;
+  font-size:12px; color:var(--muted);
+}
+
+.selection-pill {
+  position:absolute; left:16px; bottom:16px; z-index:10;
+  display:inline-flex; align-items:center; gap:8px; padding:6px 8px 6px 12px;
+  background:rgba(252,251,248,.94); backdrop-filter:blur(8px);
+  border:1px solid var(--ink-border); border-radius:var(--radius-lg); box-shadow:var(--shadow-md);
+  font-size:12px; color:var(--ink); font-variant-numeric:tabular-nums;
+}
+.selection-pill button {
+  min-height:26px; padding:2px 8px; border:1px solid var(--line); border-radius:var(--radius-sm);
+  background:var(--paper); color:var(--muted); font-size:12px;
+}
+.selection-pill button:hover { background:var(--hover); color:#242420 }
+
+.notes {
+  flex:1; min-height:0; display:grid; grid-template-columns:clamp(220px,22vw,296px) minmax(0,1fr);
+  background:var(--paper); position:relative;
+}
+.note-aside {
+  min-height:0; display:flex; flex-direction:column;
+  border-inline-end:1px solid var(--line); background:var(--surface);
+}
+.note-toc-toggle { display:none }
 .note-nav {
-  min-height:0; overflow:auto; padding:24px clamp(12px,2vw,32px);
-  border-inline-end:1px solid var(--line); background:#fff; color:#5e6570; font-size:15px;
+  flex:1; min-height:0; overflow:auto; padding:20px 14px 28px;
+  color:var(--muted); font-size:14px;
 }
 .note-nav ul { list-style:none; margin:0; padding:0 }
-.note-nav > ul { padding-inline-start:12px }
-.note-nav li > ul { padding-inline-start:16px }
-.note-nav a { display:block; padding-block:6px; color:inherit; text-decoration:none; overflow-wrap:anywhere }
-.note-nav a:hover,.note-nav a[aria-current] { color:#304dd4; text-decoration:underline; text-underline-offset:3px }
-.note-nav > a { color:#304dd4; font-size:18px; font-weight:700 }
-.note-nav li > a.chapter-link { font-weight:700; margin-top:8px }
-.note-scroll { min-height:0; overflow:auto; overscroll-behavior:contain }
-.note-article { max-width:920px; margin-inline:auto; padding:32px clamp(16px,4vw,64px) 48px; overflow-wrap:anywhere; line-height:1.75 }
-.note-article h2,.note-article h3,.note-article h4,.note-article h5,.note-article h6 { line-height:1.4; margin:0 0 8px }
-.note-article h2 { font-size:clamp(22px,3vw,32px) }
-.note-article h3 { margin-top:36px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:22px }
-.note-article h4 { margin-top:28px; font-size:19px }
-.note-article h5,.note-article h6 { margin-top:16px; font-size:15px }
-.note-article [tabindex="-1"] { scroll-margin-top:16px }
+.note-nav > ul { margin-top:8px }
+.note-nav li > ul { padding-inline-start:12px }
+.note-nav a {
+  display:block; padding:5px 10px; border-inline-start:2px solid transparent;
+  border-radius:0 var(--radius-sm) var(--radius-sm) 0;
+  color:inherit; text-decoration:none; overflow-wrap:anywhere; line-height:1.45;
+  transition:background 140ms var(--ease),color 140ms var(--ease),border-color 140ms var(--ease);
+}
+.note-nav a:hover { background:var(--hover); color:#242420 }
+.note-nav a[aria-current="location"] {
+  background:var(--ink-soft); border-inline-start-color:var(--ink);
+  color:var(--ink); font-weight:600;
+}
+.note-nav > a { color:#242420; font-size:15px; font-weight:600; padding-block:6px }
+.note-nav li > a.chapter-link { color:#34342e; font-weight:600; margin-top:10px }
+
+.note-scroll { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scroll-behavior:smooth }
+.note-article {
+  max-width:860px; margin-inline:auto; padding:32px clamp(20px,4vw,56px) 64px;
+  overflow-wrap:anywhere; line-height:1.75;
+}
+.note-article h2,.note-article h3,.note-article h4,.note-article h5,.note-article h6 { line-height:1.4; margin:0 0 10px }
+.note-article h2 { font:500 clamp(22px,3vw,30px)/1.3 "Noto Serif SC","Songti SC",SimSun,serif }
+.note-article h3 { margin-top:36px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:21px; color:var(--ink-strong) }
+.note-article h4 { margin-top:28px; font-size:18px; color:#242420 }
+.note-article h5,.note-article h6 { margin-top:16px; font-size:15px; color:var(--muted) }
+.note-article [tabindex="-1"] { scroll-margin-top:20px }
 .note-article .body { padding:0; border:0; font-size:inherit; line-height:inherit }
 .note-article .math-text { touch-action:auto }
 .note-article img { width:min(100%,520px) }
+
+.note-fold {
+  margin-top:12px; border:1px solid var(--line); border-radius:var(--radius-md);
+  background:var(--surface); overflow:hidden;
+}
+.note-fold > summary {
+  list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px;
+  padding:8px 14px; font-size:14px; font-weight:600; color:var(--ink);
+  user-select:none; transition:background 140ms var(--ease);
+}
+.note-fold > summary::-webkit-details-marker { display:none }
+.note-fold > summary:hover { background:var(--hover) }
+.note-fold > summary .disclosure { width:14px; height:14px; flex:none }
+.note-fold[open] > summary .disclosure { transform:rotate(90deg) }
+.note-fold > summary .fold-hint { margin-inline-start:auto; font-size:12px; font-weight:400; color:var(--muted) }
+.note-fold[open] > summary .fold-hint { display:none }
+.note-fold > .body { padding:12px 16px 14px; background:var(--paper); border-top:1px solid var(--line) }
+
 .help {
   display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px 16px;
-  padding:8px clamp(12px,3vw,40px); background:var(--paper); border-top:1px solid var(--line);
+  padding:6px clamp(12px,3vw,36px); background:var(--paper); border-top:1px solid var(--line);
   color:var(--muted); font-size:12px;
 }
-.help kbd { font:inherit; padding:0 4px; border:1px solid var(--line); border-radius:3px }
-#map-help { display:flex; flex-wrap:wrap; gap:4px 16px }
+.help kbd {
+  font:inherit; padding:0 5px; background:var(--surface);
+  border:1px solid var(--line); border-radius:4px;
+}
+#map-help { display:flex; flex-wrap:wrap; gap:4px 14px }
+.help-touch { display:none }
 .help:has(#map-help[hidden]):has(#math-status:empty) { display:none }
 #math-status:empty { display:none }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-@media(max-width:620px) {
-  .masthead { padding:12px }
-  .toolbar select { flex:1; width:100%; max-width:100% }
+
+@media (hover:none) and (pointer:coarse) {
+  .help-desktop { display:none }
+  .help-touch { display:inline }
+}
+@media (max-width:720px) {
+  .masthead { padding:10px 14px; gap:10px }
+  .toolbar { width:100%; justify-content:space-between }
+  .toolbar select { flex:1; min-width:120px; max-width:none }
+  .canvas-dock { right:10px; bottom:10px; max-width:calc(100% - 20px); flex-wrap:wrap; justify-content:flex-end }
+  .selection-pill { left:10px; bottom:62px }
   .help { padding:4px 12px }
-  .notes { grid-template-columns:minmax(104px,32%) minmax(0,1fr) }
-  .note-nav { padding:12px 8px; font-size:12px }
-  .note-nav > a { font-size:14px }
-  .note-nav > ul,.note-nav li > ul { padding-inline-start:8px }
-  .note-article { padding:16px 12px 32px }
+  .notes { display:flex; flex-direction:column }
+  .note-aside { border-inline-end:0; border-bottom:1px solid var(--line); flex:none }
+  .note-toc-toggle {
+    display:flex; align-items:center; justify-content:space-between; width:100%;
+    padding:10px 14px; border:0; background:var(--surface); color:var(--ink);
+    font-size:13px; font-weight:600; text-align:start;
+  }
+  .note-toc-toggle[aria-expanded="true"] .disclosure { transform:rotate(90deg) }
+  .note-nav { max-height:42vh; padding:6px 12px 14px; border-top:1px solid var(--line) }
+  .note-aside:not(.toc-open) .note-nav { display:none }
+  .note-article { padding:20px 16px 40px }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition-duration:.01ms!important; animation-duration:.01ms!important }
+  .note-scroll { scroll-behavior:auto }
 }
 </style>
 </head>
 <body>
 <!-- 视觉审阅方法参考 unslop by Damir Sokolovsky (@heydamir)，CC BY 4.0。 -->
 <header class="masthead">
-  <div>
+  <div class="masthead-title">
     <h1 id="course-title"></h1>
     <p id="course-subtitle" hidden></p>
   </div>
@@ -156,17 +329,13 @@ button:focus-visible,select:focus-visible,a:focus-visible,#viewport:focus-visibl
       <button id="notes-tab" type="button" role="tab" aria-selected="false" tabindex="-1">Markdown 笔记</button>
     </div>
     <div id="map-tools" class="toolbar" aria-label="导图工具">
-    <label class="sr-only" for="jump">定位考点</label>
-    <select id="jump"><option value="">定位考点</option></select>
-    <button id="fit" type="button">适应视图</button>
-    <button id="reset" type="button">重置布局</button>
-    <span class="zoom-controls" role="group" aria-label="缩放">
-      <button id="zoom-out" type="button" aria-label="缩小">−</button>
-      <output id="zoom-level">100%</output>
-      <button id="zoom-in" type="button" aria-label="放大">+</button>
-    </span>
+      <label class="sr-only" for="jump">定位考点</label>
+      <select id="jump"><option value="">定位考点</option></select>
     </div>
-    <button id="download-notes" type="button" hidden>下载 Markdown</button>
+    <div id="note-tools" class="note-tools" aria-label="笔记工具" hidden>
+      <button id="toggle-answers" class="tool-btn" type="button" aria-pressed="false">隐藏解答</button>
+      <button id="download-notes" class="tool-btn" type="button">下载 Markdown</button>
+    </div>
   </div>
 </header>
 <main class="workspace">
@@ -176,21 +345,42 @@ button:focus-visible,select:focus-visible,a:focus-visible,#viewport:focus-visibl
     <div id="cards"></div>
   </div>
   <div id="selection-box" aria-hidden="true" hidden></div>
+  <div id="selection-pill" class="selection-pill" hidden>
+    <span id="selection-count"></span>
+    <button id="clear-selection" type="button">清除</button>
+  </div>
+  <div class="canvas-dock" role="toolbar" aria-label="画布操作">
+    <button id="toggle-all" type="button">展开全部</button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button id="fit" type="button">适应视图</button>
+    <button id="reset" type="button">重置布局</button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <span class="zoom-controls" role="group" aria-label="缩放">
+      <button id="zoom-out" class="zoom-step" type="button" aria-label="缩小">−</button>
+      <button id="zoom-level" type="button" aria-label="恢复 100% 缩放" title="点击恢复 100%">100%</button>
+      <button id="zoom-in" class="zoom-step" type="button" aria-label="放大">+</button>
+    </span>
+  </div>
   <noscript>请启用 JavaScript 使用导图。</noscript>
 </section>
 <section id="notes" class="notes" role="tabpanel" aria-labelledby="notes-tab" hidden>
-  <nav id="note-nav" class="note-nav" aria-label="笔记目录"></nav>
-  <div class="note-scroll">
+  <aside id="note-aside" class="note-aside">
+    <button id="note-toc-toggle" class="note-toc-toggle" type="button" aria-expanded="false" aria-controls="note-nav">
+      <span>课程目录</span>
+    </button>
+    <nav id="note-nav" class="note-nav" aria-label="笔记目录"></nav>
+  </aside>
+  <div id="note-scroll" class="note-scroll">
     <article id="note-article" class="note-article"></article>
   </div>
 </section>
 </main>
 <footer class="help" id="canvas-help">
   <span id="map-help">
-  <span>点击卡片展开或收起 · 拖动卡片移动 · 拖动空白处平移</span>
-  <span><kbd>Ctrl</kbd> + 滚轮或双指捏合缩放</span>
-  <span><kbd>Ctrl</kbd> + 左键框选，拖动选中卡片整组移动</span>
-  <span class="sr-only">Ctrl + 空格切换卡片选中状态，Esc 清除选中。方向键移动画布或卡片，Enter 或空格展开或收起卡片。</span>
+    <span class="help-desktop">点击卡片展开或收起 · 拖动卡片移动 · 滚轮或拖空白处平移 · 双击空白适应视图</span>
+    <span class="help-desktop"><kbd>Ctrl</kbd> + 滚轮缩放 · <kbd>Ctrl</kbd> + 单击或框选多选</span>
+    <span class="help-touch">点击卡片展开或收起 · 单指拖动卡片或画布 · 双指捏合缩放 · 双击空白适应视图</span>
+    <span class="sr-only">Ctrl + 空格切换卡片选中状态，Esc 清除选中。方向键移动画布或卡片，Enter 或空格展开或收起卡片。</span>
   </span>
   <span id="math-status" role="status">正在加载公式排版</span>
 </footer>
@@ -208,13 +398,22 @@ const stage = document.querySelector('#stage');
 const cardLayer = document.querySelector('#cards');
 const linkLayer = document.querySelector('#links');
 const jump = document.querySelector('#jump');
+const zoomLevel = document.querySelector('#zoom-level');
+const toggleAllBtn = document.querySelector('#toggle-all');
+const toggleAnswersBtn = document.querySelector('#toggle-answers');
+const selectionPill = document.querySelector('#selection-pill');
+const selectionCount = document.querySelector('#selection-count');
 const announcement = document.querySelector('#announcement');
 const notes = document.querySelector('#notes');
+const noteAside = document.querySelector('#note-aside');
+const noteTocToggle = document.querySelector('#note-toc-toggle');
 const noteNav = document.querySelector('#note-nav');
+const noteScroll = document.querySelector('#note-scroll');
 const noteArticle = document.querySelector('#note-article');
 const selectionBox = document.querySelector('#selection-box');
 const selectedCards = new Set();
 const tabs = [...document.querySelectorAll('.view-tabs [role="tab"]')];
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const svgNS = 'http://www.w3.org/2000/svg';
 const courseData = JSON.parse(document.querySelector('#course-data').textContent);
 const labels = {course:'课程', chapter:'章节', topic:'考点', example:'例题'};
@@ -248,14 +447,20 @@ const touches = new Map();
 let geometry;
 let gesture;
 let pinch;
+let viewAnimation = 0;
+let hoveredNode = null;
 let formulaReady = false;
 let notesRendered = false;
 let stackingOrder = 0;
+let noteObserver = null;
+let spyLockUntil = 0;
+let flashTimer = 0;
+
 const cardSizes = new ResizeObserver(entries => {
   if (viewport.hidden) return;
   for (const {target} of entries) {
     const node = nodes.get(target.dataset.id);
-    if (target.hidden) continue;
+    if (!node || target.hidden) continue;
     measure(node);
     for (const edge of node.edges) paintEdge(edge);
   }
@@ -267,6 +472,24 @@ function make(tag, className, value) {
   if (value) el.textContent = value;
   return el;
 }
+
+function makeDisclosure() {
+  const svg = document.createElementNS(svgNS,'svg');
+  svg.classList.add('disclosure');
+  svg.setAttribute('viewBox','0 0 16 16');
+  svg.setAttribute('aria-hidden','true');
+  const path = document.createElementNS(svgNS,'path');
+  path.setAttribute('d','M6 3.5 10.5 8 6 12.5');
+  path.setAttribute('fill','none');
+  path.setAttribute('stroke','currentColor');
+  path.setAttribute('stroke-width','1.6');
+  path.setAttribute('stroke-linecap','round');
+  path.setAttribute('stroke-linejoin','round');
+  svg.append(path);
+  return svg;
+}
+
+noteTocToggle.append(makeDisclosure());
 
 function appendContent(node, content) {
   if (Array.isArray(node.body)) {
@@ -297,12 +520,48 @@ function noteTitle(node) {
   return node.label ? node.label + ' · ' + node.title : node.title;
 }
 
+function setActiveNoteLink(id) {
+  const target = noteNav.querySelector('a[href="#' + id + '"]');
+  if (!target || target.getAttribute('aria-current') === 'location') return;
+  noteNav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  target.setAttribute('aria-current','location');
+  if (noteAside.classList.contains('toc-open') || window.innerWidth > 720) {
+    target.scrollIntoView({block:'nearest'});
+  }
+}
+
+function syncAnswersToggle() {
+  const folds = [...noteArticle.querySelectorAll('details.note-fold')];
+  toggleAnswersBtn.disabled = folds.length === 0;
+  if (!folds.length) return;
+  const allClosed = folds.every(fold => !fold.open);
+  toggleAnswersBtn.setAttribute('aria-pressed',String(allClosed));
+  toggleAnswersBtn.textContent = allClosed ? '显示解答' : '隐藏解答';
+}
+
 function buildNotes() {
+  const trackedHeadings = [];
+
   function addSection(node, depth = 0) {
-    const heading = make('h' + (depth+2),'',noteTitle(node));
+    if (node.kind === 'solution' || node.kind === 'method') {
+      const details = make('details','note-fold');
+      details.open = true;
+      const summary = make('summary');
+      summary.id = 'note-' + node.id;
+      summary.tabIndex = -1;
+      summary.append(makeDisclosure(),make('span','',noteTitle(node)),make('span','fold-hint','点击展开'));
+      const content = make('div','body');
+      appendContent(node,content);
+      details.append(summary,content);
+      details.addEventListener('toggle',syncAnswersToggle);
+      noteArticle.append(details);
+      return;
+    }
+    const heading = make('h' + Math.min(6,depth+2),'',noteTitle(node));
     heading.id = 'note-' + node.id;
     heading.tabIndex = -1;
     noteArticle.append(heading);
+    if (['course','chapter','topic'].includes(node.kind)) trackedHeadings.push(heading);
     if (node.body) {
       const content = make('div','body');
       appendContent(node,content);
@@ -334,7 +593,27 @@ function buildNotes() {
     chapters.append(item);
   }
   noteNav.append(chapters);
+  syncAnswersToggle();
+
+  if (trackedHeadings.length && 'IntersectionObserver' in window) {
+    const visible = new Set();
+    noteObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      if (Date.now() < spyLockUntil) return;
+      const topHeading = trackedHeadings.find(heading => visible.has(heading));
+      if (topHeading) setActiveNoteLink(topHeading.id);
+    },{root:noteScroll,rootMargin:'-8% 0px -70% 0px',threshold:0});
+    for (const heading of trackedHeadings) noteObserver.observe(heading);
+  }
 }
+
+noteTocToggle.addEventListener('click',() => {
+  const open = noteAside.classList.toggle('toc-open');
+  noteTocToggle.setAttribute('aria-expanded',String(open));
+});
 
 noteNav.addEventListener('click',event => {
   const link = event.target.closest('a');
@@ -342,10 +621,23 @@ noteNav.addEventListener('click',event => {
   const heading = document.getElementById(link.hash.slice(1));
   if (!heading) return;
   event.preventDefault();
-  noteNav.querySelector('[aria-current]')?.removeAttribute('aria-current');
-  link.setAttribute('aria-current','location');
+  spyLockUntil = Date.now() + 600;
+  setActiveNoteLink(heading.id);
   heading.scrollIntoView({block:'start'});
   heading.focus({preventScroll:true});
+  if (noteAside.classList.contains('toc-open')) {
+    noteAside.classList.remove('toc-open');
+    noteTocToggle.setAttribute('aria-expanded','false');
+  }
+});
+
+toggleAnswersBtn.addEventListener('click',() => {
+  const folds = [...noteArticle.querySelectorAll('details.note-fold')];
+  if (!folds.length) return;
+  const shouldOpen = folds.every(fold => !fold.open);
+  for (const fold of folds) fold.open = shouldOpen;
+  syncAnswersToggle();
+  announcement.textContent = shouldOpen ? '已展开全部解答与通用步骤' : '已隐藏全部解答与通用步骤，可逐题点击揭晓';
 });
 
 function makeMarkdown(node, depth = 1) {
@@ -394,7 +686,7 @@ function showView(tab) {
   notes.hidden = !showingNotes;
   document.querySelector('#map-tools').hidden = showingNotes;
   document.querySelector('#map-help').hidden = showingNotes;
-  document.querySelector('#download-notes').hidden = !showingNotes;
+  document.querySelector('#note-tools').hidden = !showingNotes;
   if (showingNotes) {
     if (!noteArticle.firstChild) buildNotes();
     renderNoteMath();
@@ -414,18 +706,42 @@ for (const [index,tab] of tabs.entries()) {
   });
 }
 
-function makeDisclosure() {
-  const svg = document.createElementNS(svgNS,'svg');
-  svg.classList.add('disclosure');
-  svg.setAttribute('viewBox','0 0 16 16');
-  svg.setAttribute('aria-hidden','true');
-  const path = document.createElementNS(svgNS,'path');
-  path.setAttribute('d','M6 3.5 10.5 8 6 12.5');
-  path.setAttribute('fill','none');
-  path.setAttribute('stroke','currentColor');
-  path.setAttribute('stroke-width','1.5');
-  svg.append(path);
-  return svg;
+function highlightPath(node) {
+  const active = new Set();
+  if (node && !node.card.hidden) {
+    let cursor = node;
+    while (cursor?.incoming) {
+      active.add(cursor.incoming.path);
+      cursor = cursor.parent;
+    }
+    if (node.open && node.children) {
+      for (const child of node.children) {
+        if (!child.card.hidden && child.incoming) active.add(child.incoming.path);
+      }
+    }
+  }
+  linkLayer.classList.toggle('has-active',active.size > 0);
+  for (const path of linkLayer.children) path.classList.toggle('is-active',active.has(path));
+}
+
+function refreshHighlight() {
+  if (hoveredNode && !hoveredNode.card.hidden) {
+    highlightPath(hoveredNode);
+    return;
+  }
+  const focused = document.activeElement?.closest?.('.card');
+  if (focused && viewport.contains(focused)) {
+    const node = nodes.get(focused.dataset.id);
+    if (node && !node.card.hidden) {
+      highlightPath(node);
+      return;
+    }
+  }
+  if (selectedCards.size === 1) {
+    highlightPath([...selectedCards][0]);
+    return;
+  }
+  highlightPath(null);
 }
 
 function mount(node, parent = null, depth = 0) {
@@ -446,6 +762,15 @@ function mount(node, parent = null, depth = 0) {
   heading.addEventListener('keydown',event => moveWithKeys(event,node));
   heading.addEventListener('click',event => {
     if (event.detail === 0) changeOpen(node);
+  });
+  card.addEventListener('pointerenter',() => {
+    if (gesture?.dragging) return;
+    hoveredNode = node;
+    highlightPath(node);
+  });
+  card.addEventListener('pointerleave',() => {
+    if (hoveredNode === node) hoveredNode = null;
+    if (!gesture?.dragging) refreshHighlight();
   });
   card.append(heading);
   cardLayer.append(card);
@@ -591,6 +916,18 @@ function placeChildren(parent) {
   }
 }
 
+function getTopicNodes() {
+  return [...nodes.values()].filter(node => node.kind === 'topic');
+}
+
+function updateExpandAllButton() {
+  const topics = getTopicNodes();
+  toggleAllBtn.disabled = topics.length === 0;
+  if (!topics.length) return;
+  const allOpen = course.open && course.children.every(chapter => chapter.open) && topics.every(topic => topic.open);
+  toggleAllBtn.textContent = allOpen ? '收起全部' : '展开全部';
+}
+
 function changeOpen(node) {
   raiseCard(node);
   if (!node.content && !node.children?.length) return;
@@ -598,6 +935,8 @@ function changeOpen(node) {
   syncBranch(node,true);
   placeChildren(node);
   for (const edge of node.edges) paintEdge(edge);
+  updateExpandAllButton();
+  refreshHighlight();
 }
 
 function raiseCard(node) {
@@ -627,29 +966,79 @@ function paintEdge({parent,node,path}) {
 
 function paintView() {
   stage.style.transform = 'translate('+view.x+'px,'+view.y+'px) scale('+view.scale+')';
-  document.querySelector('#zoom-level').value = Math.round(view.scale*100)+'%';
+  zoomLevel.textContent = Math.round(view.scale*100)+'%';
+  let step = 24 * view.scale;
+  while (step < 14) step *= 2;
+  while (step > 48) step /= 2;
+  viewport.style.setProperty('--grid-size',step.toFixed(2)+'px');
+  viewport.style.setProperty('--grid-x',((((view.x % step)+step)%step)).toFixed(2)+'px');
+  viewport.style.setProperty('--grid-y',((((view.y % step)+step)%step)).toFixed(2)+'px');
 }
 
-function fitView(initial = false) {
-  const cards = [...nodes.values()].filter(node => !node.card.hidden);
+function cancelViewAnimation() {
+  if (!viewAnimation) return;
+  cancelAnimationFrame(viewAnimation);
+  viewAnimation = 0;
+}
+
+function animateView(target, duration = 220) {
+  cancelViewAnimation();
+  if (reducedMotion.matches || duration <= 0) {
+    Object.assign(view,target);
+    paintView();
+    return;
+  }
+  const from = {...view};
+  const start = performance.now();
+  function frame(now) {
+    const progress = Math.min(1,(now-start)/duration);
+    const eased = 1 - Math.pow(1-progress,3);
+    view.x = from.x + (target.x-from.x)*eased;
+    view.y = from.y + (target.y-from.y)*eased;
+    view.scale = from.scale + (target.scale-from.scale)*eased;
+    paintView();
+    if (progress < 1) viewAnimation = requestAnimationFrame(frame);
+    else viewAnimation = 0;
+  }
+  viewAnimation = requestAnimationFrame(frame);
+}
+
+function computeFitView(initial = false) {
+  const cards = [...nodes.values()].filter(node => !node.card.hidden && Number.isFinite(node.x));
+  if (!cards.length) return {x:24,y:24,scale:1};
   const left = Math.min(...cards.map(node => node.x));
   const top = Math.min(...cards.map(node => node.y));
-  const width = Math.max(...cards.map(node => node.x+node.width))-left;
-  const height = Math.max(...cards.map(node => node.y+node.height))-top;
-  const padding = viewport.clientWidth < 620 ? 16 : 32;
-  view.scale = Math.max(.12,Math.min(1,(viewport.clientWidth-2*padding)/width,(viewport.clientHeight-2*padding)/height));
-  view.x = (viewport.clientWidth-width*view.scale)/2-left*view.scale;
-  if (initial) view.x = Math.min(view.x,Math.max(padding,viewport.clientWidth*.08));
-  view.y = (viewport.clientHeight-height*view.scale)/2-top*view.scale;
-  paintView();
+  const width = Math.max(1,Math.max(...cards.map(node => node.x+node.width))-left);
+  const height = Math.max(1,Math.max(...cards.map(node => node.y+node.height))-top);
+  const compact = viewport.clientWidth < 720;
+  const padding = compact ? 16 : 36;
+  const bottomInset = compact ? 64 : 68;
+  const availW = Math.max(120,viewport.clientWidth-2*padding);
+  const availH = Math.max(120,viewport.clientHeight-padding-bottomInset);
+  const scale = Math.max(.12,Math.min(1,availW/width,availH/height));
+  let x = (viewport.clientWidth-width*scale)/2-left*scale;
+  if (initial) x = Math.min(x,Math.max(padding,viewport.clientWidth*.08));
+  const y = padding+(availH-height*scale)/2-top*scale;
+  return {x,y,scale};
+}
+
+function fitView(initial = false, animate = !initial) {
+  const target = computeFitView(initial);
+  if (animate) animateView(target);
+  else {
+    cancelViewAnimation();
+    Object.assign(view,target);
+    paintView();
+  }
 }
 
 function resetLayout() {
+  cancelViewAnimation();
   stackingOrder = 0;
   clearSelection();
-  const compact = viewport.clientWidth < 620;
-  const widths = compact ? [208,176,224,288,288] : [248,204,256,352,352];
-  const columnGap = compact ? 44 : 64;
+  const compact = viewport.clientWidth < 720;
+  const widths = compact ? [224,184,232,296,296] : [272,216,272,368,368];
+  const columnGap = compact ? 44 : 68;
   geometry = {columnGap,columns:widths.map((_,index) => widths.slice(0,index).reduce((sum,width) => sum+width+columnGap,0))};
   for (const node of nodes.values()) {
     node.open = node.initialOpen;
@@ -662,17 +1051,38 @@ function resetLayout() {
   syncBranch(course,true);
   subtreeHeight(course);
   positionInitial(course,0);
-  fitView(true);
+  updateExpandAllButton();
+  refreshHighlight();
+  fitView(true,false);
+}
+
+function syncSelectionUI() {
+  const count = selectedCards.size;
+  selectionPill.hidden = count === 0;
+  if (count > 0) selectionCount.textContent = '已选 ' + count + ' 张卡片';
+  refreshHighlight();
 }
 
 function selectCard(node, selected) {
   if (selected) selectedCards.add(node);
   else selectedCards.delete(node);
   node.card.classList.toggle('is-selected',selected);
+  syncSelectionUI();
 }
 
 function clearSelection() {
-  for (const node of selectedCards) selectCard(node,false);
+  if (!selectedCards.size) return;
+  for (const node of selectedCards) node.card.classList.remove('is-selected');
+  selectedCards.clear();
+  syncSelectionUI();
+}
+
+function flashCard(node) {
+  clearTimeout(flashTimer);
+  for (const other of nodes.values()) other.card.classList.remove('is-flash');
+  void node.card.offsetWidth;
+  node.card.classList.add('is-flash');
+  flashTimer = setTimeout(() => node.card.classList.remove('is-flash'),950);
 }
 
 function selectionBounds(event) {
@@ -691,15 +1101,18 @@ function drawSelection({left,right,top,bottom}) {
 }
 
 function selectInBounds({left,right,top,bottom}) {
-  clearSelection();
+  for (const node of selectedCards) node.card.classList.remove('is-selected');
+  selectedCards.clear();
   for (const node of nodes.values()) {
     if (node.card.hidden) continue;
     const x = node.x*view.scale+view.x;
     const y = node.y*view.scale+view.y;
     if (x < right && x+node.width*view.scale > left && y < bottom && y+node.height*view.scale > top) {
-      selectCard(node,true);
+      selectedCards.add(node);
+      node.card.classList.add('is-selected');
     }
   }
+  syncSelectionUI();
   announcement.textContent = '已选中 ' + selectedCards.size + ' 张卡片';
 }
 
@@ -723,7 +1136,9 @@ function moveCards(origins, dx, dy) {
 }
 
 viewport.addEventListener('pointerdown',event => {
-  if (event.button !== 0) return;
+  if (event.target.closest('.canvas-dock,#selection-pill')) return;
+  if (event.button !== 0 && event.button !== 1) return;
+  cancelViewAnimation();
   if (event.pointerType === 'touch') {
     touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
     if (pinch || touches.size > 1) {
@@ -734,14 +1149,25 @@ viewport.addEventListener('pointerdown',event => {
     }
   }
   if (gesture) return;
-  const card = event.target.closest('.card');
-  const selecting = event.pointerType === 'mouse' && event.ctrlKey;
+  const middlePan = event.button === 1;
+  const card = middlePan ? null : event.target.closest('.card');
+  const selecting = !middlePan && event.pointerType === 'mouse' && (event.ctrlKey || event.metaKey);
+  const ctrlToggleNode = selecting && card ? nodes.get(card.dataset.id) : null;
   const node = card && !selecting ? nodes.get(card.dataset.id) : null;
-  gesture = {pointer:event.pointerId,selecting,node,clientX:event.clientX,clientY:event.clientY,x:view.x,y:view.y,dragging:false};
+  gesture = {
+    pointer:event.pointerId,button:event.button,selecting,ctrlToggleNode,node,
+    clientX:event.clientX,clientY:event.clientY,x:view.x,y:view.y,dragging:false
+  };
   event.preventDefault();
 });
-viewport.addEventListener('selectstart',event => event.preventDefault());
+viewport.addEventListener('selectstart',event => {
+  if (!event.target.closest('.canvas-dock,#selection-pill')) event.preventDefault();
+});
 viewport.addEventListener('dragstart',event => event.preventDefault());
+viewport.addEventListener('dblclick',event => {
+  if (event.target.closest('.card,.canvas-dock,#selection-pill')) return;
+  fitView(false,true);
+});
 
 function updateGesture(event) {
   const dx = event.clientX-gesture.clientX;
@@ -777,17 +1203,21 @@ window.addEventListener('pointermove',event => {
     }
   }
   if (gesture?.pointer !== event.pointerId) return;
-  if (event.pointerType === 'mouse' && !(event.buttons & 1)) clearGesture();
+  const requiredMask = gesture.button === 1 ? 4 : 1;
+  if (event.pointerType === 'mouse' && !(event.buttons & requiredMask)) clearGesture();
   else updateGesture(event);
 });
+
 function clearGesture() {
   const completed = gesture;
   gesture = null;
   viewport.classList.remove('dragging','selecting');
   selectionBox.hidden = true;
   completed.node?.card.classList.remove('moving');
+  refreshHighlight();
   return completed;
 }
+
 function endGesture(event) {
   if (touches.delete(event.pointerId) && pinch) {
     if (touches.size >= 2) startPinch();
@@ -799,13 +1229,17 @@ function endGesture(event) {
     updateGesture(event);
     if (gesture.selecting) {
       if (gesture.dragging) selectInBounds(selectionBounds(event));
+      else if (gesture.ctrlToggleNode) {
+        selectCard(gesture.ctrlToggleNode,!selectedCards.has(gesture.ctrlToggleNode));
+        announcement.textContent = '已选中 ' + selectedCards.size + ' 张卡片';
+      }
       viewport.focus({preventScroll:true});
-    } else if (!gesture.dragging) {
+    } else if (!gesture.dragging && gesture.button === 0) {
       (gesture.node?.heading || viewport).focus({preventScroll:true});
     }
   }
-  const {node,dragging,selecting,origins} = clearGesture();
-  if (event.type !== 'pointerup' || selecting) return;
+  const {node,dragging,selecting,origins,button} = clearGesture();
+  if (event.type !== 'pointerup' || selecting || button !== 0) return;
   if (dragging && node) announcement.textContent = origins.length>1 ? '已移动 ' + origins.length + ' 张卡片' : '已移动 ' + node.title;
   if (!dragging) {
     if (!selectedCards.has(node)) clearSelection();
@@ -829,6 +1263,7 @@ function moveWithKeys(event,node) {
   const delta = {ArrowLeft:[-1,0,'左移'],ArrowRight:[1,0,'右移'],ArrowUp:[0,-1,'上移'],ArrowDown:[0,1,'下移']}[event.key];
   if (!delta) return;
   event.preventDefault();
+  cancelViewAnimation();
   const [x,y,direction] = delta;
   if (node) {
     const origins = startCardMove(node);
@@ -841,15 +1276,19 @@ function moveWithKeys(event,node) {
   }
 }
 
-function scaleAt(scale,x,y,worldX,worldY) {
-  view.scale = Math.max(.12,Math.min(1.8,scale));
-  view.x = x-worldX*view.scale;
-  view.y = y-worldY*view.scale;
-  paintView();
+function scaleAt(scale,x,y,worldX,worldY,animate = false) {
+  const nextScale = Math.max(.12,Math.min(1.8,scale));
+  const target = {scale:nextScale,x:x-worldX*nextScale,y:y-worldY*nextScale};
+  if (animate) animateView(target,160);
+  else {
+    cancelViewAnimation();
+    Object.assign(view,target);
+    paintView();
+  }
 }
 
-function zoom(factor,x = viewport.clientWidth/2,y = viewport.clientHeight/2) {
-  scaleAt(view.scale*factor,x,y,(x-view.x)/view.scale,(y-view.y)/view.scale);
+function zoom(factor,x = viewport.clientWidth/2,y = viewport.clientHeight/2,animate = false) {
+  scaleAt(view.scale*factor,x,y,(x-view.x)/view.scale,(y-view.y)/view.scale,animate);
 }
 
 function touchGeometry() {
@@ -863,23 +1302,39 @@ function touchGeometry() {
 }
 
 function startPinch() {
+  cancelViewAnimation();
   const {x,y,distance} = touchGeometry();
   pinch = {distance,scale:view.scale,worldX:(x-view.x)/view.scale,worldY:(y-view.y)/view.scale};
 }
 
 function updatePinch() {
   const {x,y,distance} = touchGeometry();
-  scaleAt(pinch.scale*distance/pinch.distance,x,y,pinch.worldX,pinch.worldY);
+  scaleAt(pinch.scale*distance/pinch.distance,x,y,pinch.worldX,pinch.worldY,false);
 }
 
 viewport.addEventListener('wheel',event => {
-  if (!event.ctrlKey) return;
-  event.preventDefault();
+  if (event.target.closest('.canvas-dock,#selection-pill')) return;
   if (gesture || pinch) return;
-  const area = viewport.getBoundingClientRect();
   const unit = [1,16,viewport.clientHeight][event.deltaMode] || 1;
-  const delta = Math.max(-200,Math.min(200,event.deltaY*unit));
-  zoom(Math.exp(-delta*.003),event.clientX-area.left,event.clientY-area.top);
+  if (event.ctrlKey || event.metaKey) {
+    event.preventDefault();
+    const area = viewport.getBoundingClientRect();
+    const delta = Math.max(-200,Math.min(200,event.deltaY*unit));
+    zoom(Math.exp(-delta*.003),event.clientX-area.left,event.clientY-area.top,false);
+    return;
+  }
+  const dx = event.deltaX * unit;
+  const dy = event.deltaY * unit;
+  const mathBox = event.target.closest('.math-text');
+  if (mathBox && mathBox.scrollWidth > mathBox.clientWidth + 1) {
+    const horizontalIntent = Math.abs(dx) > Math.abs(dy) || (event.shiftKey && Math.abs(dy) > 0);
+    if (horizontalIntent) return;
+  }
+  event.preventDefault();
+  cancelViewAnimation();
+  view.x -= dx;
+  view.y -= dy;
+  paintView();
 },{passive:false});
 
 viewport.addEventListener('keydown',event => {
@@ -893,29 +1348,64 @@ viewport.addEventListener('keydown',event => {
   if (event.target === viewport) moveWithKeys(event,null);
 });
 viewport.addEventListener('focusin',event => {
-  if (gesture || event.target === viewport || !event.target.matches(':focus-visible')) return;
+  refreshHighlight();
+  if (gesture || event.target === viewport || event.target.closest('.canvas-dock,#selection-pill') || !event.target.matches(':focus-visible')) return;
   const box = event.target.getBoundingClientRect();
   const area = viewport.getBoundingClientRect();
   view.x += Math.max(area.left+12-box.left,0)+Math.min(area.right-12-box.right,0);
-  view.y += Math.max(area.top+12-box.top,0)+Math.min(area.bottom-12-box.bottom,0);
+  view.y += Math.max(area.top+12-box.top,0)+Math.min(area.bottom-64-box.bottom,0);
   paintView();
 });
+viewport.addEventListener('focusout',() => requestAnimationFrame(refreshHighlight));
 
 jump.addEventListener('change',() => {
   if (!jump.value) return;
   const node = nodes.get(jump.value);
   for (const branch of [course,node.parent,node]) if (!branch.open) changeOpen(branch);
-  view.scale = viewport.clientWidth < 620 ? .82 : 1;
-  view.x = 24-node.x*view.scale;
-  view.y = viewport.clientHeight*.36-node.y*view.scale;
-  paintView();
+  const scale = viewport.clientWidth < 720 ? .84 : 1;
+  animateView({scale,x:28-node.x*scale,y:viewport.clientHeight*.34-node.y*scale},240);
+  raiseCard(node);
+  flashCard(node);
+  highlightPath(node);
   node.heading.focus({preventScroll:true});
   jump.value = '';
 });
-document.querySelector('#fit').addEventListener('click',() => fitView());
+
+toggleAllBtn.addEventListener('click',() => {
+  const topics = getTopicNodes();
+  if (!topics.length) return;
+  const allOpen = course.open && course.children.every(chapter => chapter.open) && topics.every(topic => topic.open);
+  if (allOpen) {
+    for (const topic of topics) topic.open = false;
+    syncBranch(course,true);
+    announcement.textContent = '已收起全部考点';
+  } else {
+    course.open = true;
+    for (const chapter of course.children) chapter.open = true;
+    for (const topic of topics) topic.open = true;
+    syncBranch(course,true);
+    placeChildren(course);
+    announcement.textContent = '已展开全部考点';
+  }
+  for (const node of nodes.values()) for (const edge of node.edges) paintEdge(edge);
+  updateExpandAllButton();
+  refreshHighlight();
+  fitView(false,true);
+});
+
+document.querySelector('#clear-selection').addEventListener('click',() => {
+  clearSelection();
+  announcement.textContent = '已清除选中卡片';
+});
+document.querySelector('#fit').addEventListener('click',() => fitView(false,true));
 document.querySelector('#reset').addEventListener('click',resetLayout);
-document.querySelector('#zoom-in').addEventListener('click',() => zoom(1.18));
-document.querySelector('#zoom-out').addEventListener('click',() => zoom(1/1.18));
+document.querySelector('#zoom-in').addEventListener('click',() => zoom(1.18,viewport.clientWidth/2,viewport.clientHeight/2,true));
+document.querySelector('#zoom-out').addEventListener('click',() => zoom(1/1.18,viewport.clientWidth/2,viewport.clientHeight/2,true));
+zoomLevel.addEventListener('click',() => {
+  const cx = viewport.clientWidth/2;
+  const cy = viewport.clientHeight/2;
+  scaleAt(1,cx,cy,(cx-view.x)/view.scale,(cy-view.y)/view.scale,true);
+});
 
 mount(course);
 jump.disabled = jump.options.length === 1;
