@@ -6,6 +6,7 @@
 
 | 技能 | 使用说明 | Agent 入口 |
 | --- | --- | --- |
+| concept-primer | [技术概念速学](./docs/concept-primer.md) | [SKILL.md](./skills/concept-primer/SKILL.md) |
 | course-mindmap | [课程复习导图](./docs/course-mindmap.md) | [SKILL.md](./skills/course-mindmap/SKILL.md) |
 | git-delivery | [Git 交付](./docs/git-delivery.md) | [SKILL.md](./skills/git-delivery/SKILL.md) |
 | repo-learner | [仓库学习指南](./docs/repo-learner.md) | [SKILL.md](./skills/repo-learner/SKILL.md) |
